@@ -1,8 +1,13 @@
-import { useMemo, useState } from 'react';
-import { Pin, Plus, Search, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Paperclip, Pin, Plus, Search, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import type { NoteItem } from '../../types/career';
+import { useAuth } from '../../context/AuthContext';
+import type { NoteItem, NoteTopic } from '../../types/career';
 import { createRecordId } from '../../services/careerService';
+import {
+  deleteAllNoteAttachments,
+  fetchUserNoteAttachments,
+} from '../../services/noteAttachmentsService';
 import { formatDateBD } from '../../utils/formatters';
 import { SectionHeader } from '../ui/SectionHeader';
 import { Card } from '../ui/Card';
@@ -10,11 +15,40 @@ import { Button } from '../ui/Button';
 import { Input, Textarea } from '../ui/Input';
 import { EmptyState } from '../ui/EmptyState';
 import { SampleNotice } from '../ui/SampleNotice';
+import { TopicAttachmentsSection } from '../notes/TopicAttachmentsSection';
 
 export function NotesModule() {
   const { t, language, data, updateData } = useApp();
+  const { user, isConfigured } = useAuth();
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(data.notes[0]?.id ?? null);
+  const [attachmentCounts, setAttachmentCounts] = useState<Record<string, number>>({});
+
+  // Load per-note attachment counts from Supabase so the note list displays badges.
+  useEffect(() => {
+    if (!user || !isConfigured) {
+      setAttachmentCounts({});
+      return;
+    }
+    let active = true;
+    void fetchUserNoteAttachments(user.id, language).then((res) => {
+      if (!active || !res.data) return;
+      const counts: Record<string, number> = {};
+      for (const att of res.data) {
+        counts[att.noteId] = (counts[att.noteId] ?? 0) + 1;
+      }
+      setAttachmentCounts(counts);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user, isConfigured, language]);
+
+  const handleCountChange = useCallback((noteId: string, count: number) => {
+    setAttachmentCounts((prev) =>
+      prev[noteId] === count ? prev : { ...prev, [noteId]: count },
+    );
+  }, []);
 
   const filteredNotes = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -43,6 +77,7 @@ export function NotesModule() {
       category: language === 'bn' ? 'সাধারণ' : 'General',
       content: '',
       pinned: false,
+      topics: [],
       createdAt: now,
       updatedAt: now,
     };
@@ -59,10 +94,30 @@ export function NotesModule() {
     }));
   };
 
+  const handleUpdateTopics = useCallback(
+    (noteId: string, topics: NoteTopic[]) => {
+      updateData((prev) => ({
+        ...prev,
+        notes: prev.notes.map((n) =>
+          n.id === noteId ? { ...n, topics, updatedAt: new Date().toISOString() } : n,
+        ),
+      }));
+    },
+    [updateData],
+  );
+
   const deleteNote = (id: string) => {
     const remaining = data.notes.filter((n) => n.id !== id);
     updateData((prev) => ({ ...prev, notes: prev.notes.filter((n) => n.id !== id) }));
     if (selectedId === id) setSelectedId(remaining[0]?.id ?? null);
+    if (user && isConfigured && (attachmentCounts[id] ?? 0) > 0) {
+      void deleteAllNoteAttachments(user.id, id, language);
+    }
+    setAttachmentCounts((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
   };
 
   return (
@@ -103,6 +158,7 @@ export function NotesModule() {
             ) : (
               filteredNotes.map((note) => {
                 const isSelected = activeNote?.id === note.id;
+                const count = attachmentCounts[note.id] ?? 0;
                 return (
                   <button
                     key={note.id}
@@ -124,9 +180,17 @@ export function NotesModule() {
                       >
                         {note.title || t.notesModule.untitled}
                       </span>
-                      {note.pinned && (
-                        <Pin className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                      )}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {count > 0 && (
+                          <span className="inline-flex items-center gap-0.5 text-[11px] font-mono text-[#475569] dark:text-[#94A3B8]">
+                            <Paperclip className="h-3 w-3" />
+                            {count}
+                          </span>
+                        )}
+                        {note.pinned && (
+                          <Pin className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                        )}
+                      </div>
                     </div>
                     <p className="mt-1 text-[13px] text-[#334155] dark:text-[#CBD5E1] line-clamp-2 leading-[1.6]">
                       {note.content || '—'}
@@ -142,8 +206,8 @@ export function NotesModule() {
           </div>
         </Card>
 
-        {/* Note editor pane */}
-        <Card className="lg:col-span-8 flex flex-col min-h-[420px]">
+        {/* Note editor + topic attachments pane */}
+        <Card className="lg:col-span-8 flex flex-col min-h-[420px] min-w-0">
           {!activeNote ? (
             <EmptyState
               title={t.notesModule.selectNote}
@@ -199,7 +263,13 @@ export function NotesModule() {
                 value={activeNote.content}
                 onChange={(e) => updateNote(activeNote.id, { content: e.target.value })}
                 placeholder={t.notesModule.contentPlaceholder}
-                className="flex-1 min-h-[260px] resize-y text-[14.5px] leading-[1.75]"
+                className="min-h-[200px] resize-y text-[14.5px] leading-[1.75]"
+              />
+
+              <TopicAttachmentsSection
+                note={activeNote}
+                onUpdateTopics={handleUpdateTopics}
+                onCountChange={handleCountChange}
               />
             </div>
           )}

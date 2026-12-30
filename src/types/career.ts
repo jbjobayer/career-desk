@@ -87,11 +87,38 @@ export interface ExamQuestion extends BaseRecord {
   explanation: string;
 }
 
+export interface NoteTopic {
+  id: string;
+  label: string;
+  createdAt: string;
+}
+
+export type SupportedAttachmentMime =
+  | 'application/pdf'
+  | 'image/jpeg'
+  | 'image/png'
+  | 'image/webp';
+
+export interface NoteAttachment {
+  id: string;
+  userId: string;
+  noteId: string;
+  topicId: string;
+  topicLabel: string;
+  fileName: string;
+  storagePath: string;
+  fileType: SupportedAttachmentMime;
+  fileSize: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface NoteItem extends BaseRecord {
   title: string;
   category: string;
   content: string;
   pinned: boolean;
+  topics?: NoteTopic[];
 }
 
 export type VaultCategory =
