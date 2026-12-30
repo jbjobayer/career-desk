@@ -1,0 +1,36 @@
+{
+  "id": "/",
+  "name": "Career Desk",
+  "short_name": "Career Desk",
+  "description": "বাংলাদেশি চাকরিপ্রার্থীদের জন্য বাংলা ও ইংরেজি ভাষায় ব্যক্তিগত ক্যারিয়ার ও প্রস্তুতি ব্যবস্থাপনা ড্যাশবোর্ড।",
+  "lang": "bn",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "theme_color": "#1D4ED8",
+  "background_color": "#0B1120",
+  "categories": ["productivity", "education"],
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

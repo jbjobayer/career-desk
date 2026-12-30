@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 import { MobileNav } from './MobileNav';
+import { OfflineBanner } from '../pwa/OfflineBanner';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { mobileMenuOpen, setMobileMenuOpen, activeModule } = useApp();
@@ -50,6 +51,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main workspace column */}
       <div className="flex-1 flex flex-col min-w-0">
         <TopBar />
+        <OfflineBanner />
         <main className="flex-1 px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-28 lg:pb-12 w-full max-w-[1280px] mx-auto min-w-0">
           {children}
         </main>

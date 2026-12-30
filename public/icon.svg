@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Career Desk">
+  <defs>
+    <linearGradient id="cd-bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="55%" stop-color="#3B4CE8" />
+      <stop offset="100%" stop-color="#4F46E5" />
+    </linearGradient>
+    <linearGradient id="cd-shine" x1="0" y1="0" x2="0" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.20" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#cd-bg)" />
+  <rect width="512" height="256" rx="112" fill="url(#cd-shine)" />
+  <!-- Stylized Briefcase / Career Desk mark -->
+  <g fill="none" stroke="#FFFFFF" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M196 178v-28c0-16.569 13.431-30 30-30h60c16.569 0 30 13.431 30 30v28" />
+    <rect x="116" y="178" width="280" height="202" rx="34" />
+    <path d="M116 266c44 26 92 38 140 38s96-12 140-38" />
+  </g>
+  <rect x="234" y="256" width="44" height="36" rx="12" fill="#FFFFFF" />
+</svg>

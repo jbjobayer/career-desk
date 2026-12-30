@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { MODULE_THEMES } from '../../utils/moduleTheme';
 import { Avatar } from '../ui/Avatar';
+import { PWAInstallButton } from '../pwa/PWAInstallButton';
 
 export function TopBar() {
   const {
@@ -47,8 +48,10 @@ export function TopBar() {
         </div>
       </div>
 
-      {/* Right: language toggle, theme toggle, profile */}
-      <div className="flex items-center gap-2 shrink-0">
+      {/* Right: install app, language toggle, theme toggle, profile */}
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <PWAInstallButton />
+
         <button
           type="button"
           onClick={toggleLanguage}
