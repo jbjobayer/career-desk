@@ -1,5 +1,6 @@
 import { Menu, Moon, Sun, Languages } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 import { MODULE_THEMES } from '../../utils/moduleTheme';
 import { Avatar } from '../ui/Avatar';
 
@@ -13,8 +14,8 @@ export function TopBar() {
     activeModule,
     setActiveModule,
     setMobileMenuOpen,
-    data,
   } = useApp();
+  const { displayName } = useAuth();
 
   const toggleLanguage = () => setLanguage(language === 'en' ? 'bn' : 'en');
   const toggleTheme = () => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
@@ -73,7 +74,7 @@ export function TopBar() {
           aria-label={t.modules.profile.label}
           className="ml-0.5 rounded-full ring-2 ring-transparent hover:ring-[#2563EB]/30 transition-all focus-visible:outline-none focus-visible:ring-[#2563EB]/50 cursor-pointer"
         >
-          <Avatar src={data.profile.avatarUrl} name={data.profile.fullName} size="sm" />
+          <Avatar name={displayName} size="sm" />
         </button>
       </div>
     </header>

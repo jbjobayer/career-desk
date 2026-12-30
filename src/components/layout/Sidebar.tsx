@@ -1,5 +1,7 @@
-import { PanelLeftClose, PanelLeftOpen, BriefcaseBusiness, X } from 'lucide-react';
+import { LogOut, PanelLeftClose, PanelLeftOpen, BriefcaseBusiness, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
+import { AUTH_TRANSLATIONS } from '../../i18n/authTranslations';
 import { NAV_GROUP_ORDER, NAV_ITEMS } from '../../types/navigation';
 import type { ModuleId, NavGroupId } from '../../types/navigation';
 import { MODULE_THEMES } from '../../utils/moduleTheme';
@@ -13,12 +15,14 @@ interface SidebarProps {
 export function Sidebar({ mobile = false, onNavigate }: SidebarProps) {
   const {
     t,
+    language,
     activeModule,
     setActiveModule,
     sidebarCollapsed,
     toggleSidebarCollapsed,
-    data,
   } = useApp();
+  const { displayName, user, signOut } = useAuth();
+  const authT = AUTH_TRANSLATIONS[language];
 
   const collapsed = !mobile && sidebarCollapsed;
 
@@ -125,27 +129,43 @@ export function Sidebar({ mobile = false, onNavigate }: SidebarProps) {
         })}
       </nav>
 
-      {/* Bottom profile + collapse toggle */}
+      {/* Bottom profile + logout + collapse toggle */}
       <div className="border-t border-[#DDE4F0] dark:border-[#273651] p-2.5 space-y-1.5 shrink-0">
         <button
           type="button"
           onClick={() => handleSelect('profile')}
-          title={collapsed ? data.profile.fullName : undefined}
+          title={collapsed ? displayName : undefined}
           className={`w-full flex items-center gap-2.5 rounded-xl p-1.5 hover:bg-[#EFF4FC] dark:hover:bg-[#1B2740] transition-colors duration-150 text-left cursor-pointer ${
             collapsed ? 'justify-center' : ''
           }`}
         >
-          <Avatar src={data.profile.avatarUrl} name={data.profile.fullName} size="sm" />
+          <Avatar name={displayName} size="sm" />
           {!collapsed && (
             <div className="min-w-0 flex-1">
               <div className="text-[13.5px] font-semibold text-[#0F172A] dark:text-[#F8FAFC] leading-[1.45] truncate">
-                {data.profile.fullName}
+                {displayName}
               </div>
               <div className="text-xs text-[#475569] dark:text-[#94A3B8] leading-[1.45] truncate">
-                {data.profile.location}
+                {user?.email ?? ''}
               </div>
             </div>
           )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            void signOut();
+            if (onNavigate) onNavigate();
+          }}
+          aria-label={authT.logoutBtn}
+          title={collapsed ? authT.logoutBtn : undefined}
+          className={`w-full flex items-center gap-2.5 h-10 rounded-xl text-[13px] font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors duration-150 cursor-pointer ${
+            collapsed ? 'justify-center px-0' : 'px-2.5'
+          }`}
+        >
+          <LogOut className="h-4 w-4 shrink-0" />
+          {!collapsed && <span className="whitespace-nowrap truncate">{authT.logoutBtn}</span>}
         </button>
 
         {!mobile && (

@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Database, Globe, HardDrive, Palette } from 'lucide-react';
+import { Database, Globe, HardDrive, KeyRound, LogOut, Palette } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
+import { AUTH_TRANSLATIONS } from '../../i18n/authTranslations';
 import type { Language, ThemeMode } from '../../types/career';
 import { countRecordsByOrigin } from '../../services/careerService';
 import { localizeDigits } from '../../utils/formatters';
@@ -21,8 +23,24 @@ export function SettingsModule() {
     clearSampleData,
   } = useApp();
 
+  const { isConfigured, user, sendPasswordReset, signOut } = useAuth();
+  const authT = AUTH_TRANSLATIONS[language];
   const [statusMessage, setStatusMessage] = useState('');
+  const [accountNotice, setAccountNotice] = useState('');
+  const [accountError, setAccountError] = useState('');
+  const [sendingReset, setSendingReset] = useState(false);
   const { sampleCount, userCount } = countRecordsByOrigin(data);
+
+  const handlePasswordReset = async () => {
+    if (!user?.email) return;
+    setAccountNotice('');
+    setAccountError('');
+    setSendingReset(true);
+    const res = await sendPasswordReset(user.email);
+    setSendingReset(false);
+    if (res.error) setAccountError(res.error);
+    else if (res.notice) setAccountNotice(res.notice);
+  };
 
   const handleRestore = async () => {
     await restoreSampleData();
@@ -149,8 +167,8 @@ export function SettingsModule() {
         </div>
       </Card>
 
-      {/* Future Supabase integration readiness */}
-      <Card className="space-y-3 bg-gradient-to-br from-blue-50/70 via-white to-indigo-50/40 dark:from-[#152138] dark:via-[#131C2E] dark:to-[#131E33]">
+      {/* Live Supabase Auth & Profile status */}
+      <Card className="space-y-4 bg-gradient-to-br from-blue-50/70 via-white to-indigo-50/40 dark:from-[#152138] dark:via-[#131C2E] dark:to-[#131E33]">
         <div className="flex items-start gap-3">
           <div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400 flex items-center justify-center shrink-0">
             <Database className="h-[18px] w-[18px]" />
@@ -168,25 +186,70 @@ export function SettingsModule() {
         <div className="divide-y divide-[#DDE4F0] dark:divide-[#273651] text-sm">
           <div className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
             <span className="text-[13px] text-[#475569] dark:text-[#94A3B8]">
+              {t.settings.supabaseStatusLabel}
+            </span>
+            <span
+              className={`text-[13px] font-semibold ${
+                isConfigured
+                  ? 'text-emerald-700 dark:text-emerald-300'
+                  : 'text-amber-700 dark:text-amber-300'
+              }`}
+            >
+              {isConfigured
+                ? authT.profileSync.supabaseEnvReady
+                : authT.profileSync.supabaseEnvMissing}
+            </span>
+          </div>
+          {user?.email && (
+            <div className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+              <span className="text-[13px] text-[#475569] dark:text-[#94A3B8]">
+                {authT.profileSync.signedInAs}
+              </span>
+              <span className="text-[13px] font-semibold text-[#0F172A] dark:text-[#F8FAFC] break-all">
+                {user.email}
+              </span>
+            </div>
+          )}
+          <div className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+            <span className="text-[13px] text-[#475569] dark:text-[#94A3B8]">
               {t.settings.storageEngineLabel}
             </span>
             <span className="text-[13px] font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
               {t.settings.storageEngineValue}
             </span>
           </div>
-          <div className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-            <span className="text-[13px] text-[#475569] dark:text-[#94A3B8]">
-              {t.settings.supabaseStatusLabel}
-            </span>
-            <span className="text-[13px] font-semibold text-blue-700 dark:text-blue-300">
-              {t.settings.supabaseStatusValue}
-            </span>
-          </div>
         </div>
 
         <p className="text-[13px] text-[#475569] dark:text-[#94A3B8] leading-[1.6]">
-          {t.settings.adapterNote}
+          {authT.profileSync.accountSecurityNote}
         </p>
+
+        {accountError && (
+          <p className="text-[13px] font-semibold text-rose-700 dark:text-rose-300">
+            {accountError}
+          </p>
+        )}
+        {accountNotice && (
+          <p className="text-[13px] font-semibold text-emerald-700 dark:text-emerald-300">
+            {accountNotice}
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void handlePasswordReset()}
+            disabled={!isConfigured || sendingReset}
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            <span>{authT.profileSync.resetPasswordFromSettings}</span>
+          </Button>
+          <Button variant="danger" size="sm" onClick={() => void signOut()}>
+            <LogOut className="h-3.5 w-3.5" />
+            <span>{authT.profileSync.signOutAccount}</span>
+          </Button>
+        </div>
       </Card>
     </div>
   );

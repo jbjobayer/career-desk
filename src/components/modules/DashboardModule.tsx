@@ -13,6 +13,7 @@ import {
   Square,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 import { Card } from '../ui/Card';
 import { ProgressBar } from '../ui/ProgressBar';
 import { SampleNotice } from '../ui/SampleNotice';
@@ -60,6 +61,7 @@ function getDeadlineBadgeClass(daysLeft: number | null): string {
 
 export function DashboardModule() {
   const { t, language, data, updateData, setActiveModule } = useApp();
+  const { displayName } = useAuth();
   const referenceToday = '2026-12-30';
 
   const pendingJobs = data.jobs.filter(
@@ -128,9 +130,7 @@ export function DashboardModule() {
     'calendar',
   ];
 
-  const firstName =
-    data.profile.fullName.replace(/\s*\(নমুনা\)\s*/g, '').trim().split(' ')[0] ||
-    data.profile.fullName;
+  const firstName = displayName.trim().split(' ')[0] || displayName;
 
   const routinePercent =
     routineList.length > 0 ? Math.round((completedRoutineCount / routineList.length) * 100) : 0;
