@@ -1,0 +1,171 @@
+export type Language = 'en' | 'bn';
+export type ThemeMode = 'light' | 'dark' | 'system';
+
+/**
+ * Marks whether a record belongs to preview sample data or user-created data.
+ * Keeping this explicit makes future Supabase migration straightforward.
+ */
+export type DataOrigin = 'sample' | 'user';
+
+export interface BaseRecord {
+  id: string;
+  origin: DataOrigin;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type JobStage =
+  | 'saved'
+  | 'applied'
+  | 'screening'
+  | 'interview'
+  | 'offer'
+  | 'rejected';
+
+export type JobCategory =
+  | 'bcs'
+  | 'government'
+  | 'bank'
+  | 'ntrca'
+  | 'primary'
+  | 'operator'
+  | 'other';
+
+export interface JobApplication extends BaseRecord {
+  role: string;
+  company: string;
+  jobCategory: JobCategory;
+  grade?: string;
+  location: string;
+  workType: 'remote' | 'hybrid' | 'onsite';
+  stage: JobStage;
+  appliedDate: string;
+  deadline?: string;
+  salaryRange?: string;
+  source: string;
+  notes?: string;
+}
+
+export type TaskPriority = 'high' | 'medium' | 'low';
+
+export interface StudyTask extends BaseRecord {
+  title: string;
+  subject: string;
+  dueDate: string;
+  durationMinutes: number;
+  priority: TaskPriority;
+  completed: boolean;
+  notes?: string;
+}
+
+export interface TypingSession extends BaseRecord {
+  language: Language;
+  passageTitle: string;
+  wpm: number;
+  accuracy: number;
+  durationSeconds: number;
+  errors: number;
+  date: string;
+}
+
+export interface ExamQuestion extends BaseRecord {
+  subject: string;
+  difficulty: 'easy' | 'medium' | 'hard';
+  language: Language;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface NoteItem extends BaseRecord {
+  title: string;
+  category: string;
+  content: string;
+  pinned: boolean;
+}
+
+export type VaultCategory =
+  | 'resume'
+  | 'certificate'
+  | 'identity'
+  | 'transcript'
+  | 'offer_letter'
+  | 'other';
+
+export interface VaultDocument extends BaseRecord {
+  name: string;
+  category: VaultCategory;
+  fileType: string;
+  fileSize: string;
+  issuedDate: string;
+  expiryDate?: string;
+  notes?: string;
+}
+
+export interface KnowledgeArticle extends BaseRecord {
+  title: string;
+  topic: string;
+  summary: string;
+  content: string;
+  bookmarked: boolean;
+  readMinutes: number;
+}
+
+export interface CalendarReminder extends BaseRecord {
+  title: string;
+  date: string;
+  time: string;
+  type: 'interview' | 'exam' | 'deadline' | 'study' | 'personal';
+  completed: boolean;
+  details?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+  origin: DataOrigin;
+}
+
+export interface UserProfile {
+  fullName: string;
+  headline: string;
+  email: string;
+  phone: string;
+  location: string;
+  targetRole: string;
+  experienceYears: string;
+  bio: string;
+  skills: string[];
+  education: {
+    id: string;
+    degree: string;
+    institution: string;
+    period: string;
+    grade: string;
+  }[];
+  experience: {
+    id: string;
+    role: string;
+    company: string;
+    period: string;
+    summary: string;
+  }[];
+  avatarUrl: string;
+  origin: DataOrigin;
+}
+
+export interface CareerWorkspaceData {
+  jobs: JobApplication[];
+  studyTasks: StudyTask[];
+  typingSessions: TypingSession[];
+  examQuestions: ExamQuestion[];
+  notes: NoteItem[];
+  vaultDocuments: VaultDocument[];
+  knowledgeArticles: KnowledgeArticle[];
+  reminders: CalendarReminder[];
+  chatMessages: ChatMessage[];
+  profile: UserProfile;
+}

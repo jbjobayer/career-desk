@@ -1,0 +1,62 @@
+import React, { useEffect } from 'react';
+import { useApp } from '../../context/AppContext';
+import { Sidebar } from './Sidebar';
+import { TopBar } from './TopBar';
+import { MobileNav } from './MobileNav';
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const { mobileMenuOpen, setMobileMenuOpen, activeModule } = useApp();
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [activeModule]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [mobileMenuOpen, setMobileMenuOpen]);
+
+  return (
+    <div className="min-h-screen flex w-full max-w-full overflow-x-clip bg-[#F2F5FB] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC]">
+      {/* Desktop persistent collapsible sidebar */}
+      <div className="hidden lg:block sticky top-0 h-screen shrink-0 z-20">
+        <Sidebar />
+      </div>
+
+      {/* Mobile slide-over drawer */}
+      <div
+        className={`lg:hidden fixed inset-0 z-50 transition-opacity duration-200 ${
+          mobileMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+        aria-hidden={!mobileMenuOpen}
+      >
+        <div
+          className="absolute inset-0 bg-[#0B1120]/55 dark:bg-black/75 backdrop-blur-[2px]"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+        <div
+          className={`relative h-full w-[284px] transition-transform duration-200 ease-out ${
+            mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          <Sidebar mobile onNavigate={() => setMobileMenuOpen(false)} />
+        </div>
+      </div>
+
+      {/* Main workspace column */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <TopBar />
+        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-28 lg:pb-12 w-full max-w-[1280px] mx-auto min-w-0">
+          {children}
+        </main>
+      </div>
+
+      {/* Mobile bottom tab bar */}
+      <MobileNav />
+    </div>
+  );
+}

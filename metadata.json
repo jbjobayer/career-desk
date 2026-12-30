@@ -1,0 +1,6 @@
+{
+  "name": "Career Desk",
+  "description": "A clean, responsive personal career management dashboard supporting English and Bengali with light and dark modes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
