@@ -6,6 +6,7 @@
 import { Loader2, BriefcaseBusiness } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { JobsProvider } from './context/JobsContext';
 import { AUTH_TRANSLATIONS } from './i18n/authTranslations';
 import { AuthScreen } from './components/auth/AuthScreen';
 import { AppShell } from './components/layout/AppShell';
@@ -83,9 +84,11 @@ function AuthGate() {
   }
 
   return (
-    <AppShell>
-      <ActiveModuleView />
-    </AppShell>
+    <JobsProvider>
+      <AppShell>
+        <ActiveModuleView />
+      </AppShell>
+    </JobsProvider>
   );
 }
 

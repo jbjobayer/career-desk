@@ -1,4 +1,5 @@
 import {
+  AlertCircle,
   ArrowRight,
   BookOpenCheck,
   Briefcase,
@@ -8,15 +9,17 @@ import {
   FileText,
   FolderLock,
   Keyboard,
+  Loader2,
   NotebookPen,
   Plus,
+  RefreshCw,
   Square,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
+import { useJobs } from '../../context/JobsContext';
 import { Card } from '../ui/Card';
 import { ProgressBar } from '../ui/ProgressBar';
-import { SampleNotice } from '../ui/SampleNotice';
 import type { JobStage } from '../../types/career';
 import { NAV_ITEMS, type ModuleId } from '../../types/navigation';
 import { MODULE_THEMES } from '../../utils/moduleTheme';
@@ -26,19 +29,22 @@ import {
   formatReadableDateBD,
   formatTimeBD,
   getDaysRemaining,
+  getTodayIsoDate,
   localizeDigits,
 } from '../../utils/formatters';
 
 function getStageBadgeClass(stage: JobStage): string {
   switch (stage) {
-    case 'offer':
+    case 'selected':
       return 'bg-emerald-50 text-emerald-800 border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30';
-    case 'interview':
+    case 'exam_attended':
       return 'bg-orange-50 text-orange-800 border-orange-200/80 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/30';
-    case 'screening':
+    case 'waiting_exam':
       return 'bg-purple-50 text-purple-800 border-purple-200/80 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30';
     case 'applied':
       return 'bg-blue-50 text-blue-800 border-blue-200/80 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30';
+    case 'in_progress':
+      return 'bg-sky-50 text-sky-800 border-sky-200/80 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30';
     case 'rejected':
       return 'bg-rose-50 text-rose-800 border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30';
     default:
@@ -62,16 +68,26 @@ function getDeadlineBadgeClass(daysLeft: number | null): string {
 export function DashboardModule() {
   const { t, language, data, updateData, setActiveModule } = useApp();
   const { displayName } = useAuth();
-  const referenceToday = '2026-12-30';
+  const {
+    jobs,
+    isLoading: jobsLoading,
+    error: jobsError,
+    refreshJobs,
+  } = useJobs();
+  const referenceToday = getTodayIsoDate();
 
-  const pendingJobs = data.jobs.filter(
-    (j) => j.stage !== 'rejected' && j.stage !== 'offer',
+  const pendingJobs = jobs.filter(
+    (j) => j.stage !== 'rejected' && j.stage !== 'selected',
   );
 
-  const upcomingDeadlines = [...data.jobs]
-    .filter((j) => Boolean(j.deadline) && j.stage !== 'rejected' && j.stage !== 'offer')
-    .sort((a, b) => (a.deadline ?? '').localeCompare(b.deadline ?? ''))
-    .slice(0, 5);
+  const allUpcomingDeadlines = [...pendingJobs]
+    .filter((j) => {
+      const days = getDaysRemaining(j.deadline, referenceToday);
+      return days !== null && days >= 0;
+    })
+    .sort((a, b) => (a.deadline ?? '').localeCompare(b.deadline ?? ''));
+
+  const upcomingDeadlines = allUpcomingDeadlines.slice(0, 5);
 
   const todayRoutine = data.studyTasks
     .filter((task) => task.dueDate === referenceToday)
@@ -105,8 +121,6 @@ export function DashboardModule() {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, 3);
   const recentDocs = data.vaultDocuments.slice(0, 3);
-
-  const hasSampleJobs = data.jobs.some((j) => j.origin === 'sample');
 
   const toggleTask = (taskId: string) => {
     updateData((prev) => ({
@@ -176,9 +190,6 @@ export function DashboardModule() {
         </div>
       </div>
 
-      {/* Clear disclaimer that sample circulars are NOT real/verified */}
-      <SampleNotice hasSampleItems={hasSampleJobs} disclaimer />
-
       {/* Top 4 colorful statistics cards with subtle tinted backgrounds & crisp hierarchy */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <button
@@ -195,7 +206,7 @@ export function DashboardModule() {
             </span>
           </div>
           <p className="text-3xl sm:text-[34px] font-bold tracking-tight tabular-nums font-mono text-blue-700 dark:text-blue-300 leading-none">
-            {localizeDigits(pendingJobs.length, language)}
+            {jobsLoading || jobsError ? '—' : localizeDigits(pendingJobs.length, language)}
           </p>
         </button>
 
@@ -213,7 +224,7 @@ export function DashboardModule() {
             </span>
           </div>
           <p className="text-3xl sm:text-[34px] font-bold tracking-tight tabular-nums font-mono text-orange-700 dark:text-orange-300 leading-none">
-            {localizeDigits(upcomingDeadlines.length, language)}
+            {jobsLoading || jobsError ? '—' : localizeDigits(allUpcomingDeadlines.length, language)}
           </p>
         </button>
 
@@ -282,7 +293,27 @@ export function DashboardModule() {
               </button>
             </div>
 
-            {upcomingDeadlines.length === 0 ? (
+            {jobsLoading ? (
+              <div className="px-5 py-8 flex items-center justify-center gap-2.5 text-sm text-[#334155] dark:text-[#CBD5E1]">
+                <Loader2 className="h-4 w-4 animate-spin text-orange-600 dark:text-orange-400" />
+                <span>{t.jobs.loadingJobs}</span>
+              </div>
+            ) : jobsError ? (
+              <div className="px-5 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13.5px] text-rose-800 dark:text-rose-200">
+                <div className="flex items-start gap-2 min-w-0">
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                  <span className="break-words">{jobsError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void refreshJobs()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-500/40 text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0 self-start sm:self-center cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>{t.jobs.retry}</span>
+                </button>
+              </div>
+            ) : upcomingDeadlines.length === 0 ? (
               <div className="px-5 py-8 text-center text-sm text-[#334155] dark:text-[#CBD5E1]">
                 {t.dashboard.noDeadlines}
               </div>
@@ -308,11 +339,6 @@ export function DashboardModule() {
                           <span className="text-[#94A3B8]" aria-hidden="true">·</span>
                           <span>{job.company}</span>
                         </div>
-                        {job.origin === 'sample' && (
-                          <div className="text-xs font-medium text-amber-800 dark:text-amber-300 leading-[1.45]">
-                            {t.common.sampleUnverifiedTag}
-                          </div>
-                        )}
                       </div>
                       <div className="sm:text-right shrink-0 flex sm:flex-col items-center sm:items-end justify-between gap-1.5">
                         <span
@@ -354,7 +380,27 @@ export function DashboardModule() {
               </button>
             </div>
 
-            {pendingJobs.length === 0 ? (
+            {jobsLoading ? (
+              <div className="px-5 py-8 flex items-center justify-center gap-2.5 text-sm text-[#334155] dark:text-[#CBD5E1]">
+                <Loader2 className="h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400" />
+                <span>{t.jobs.loadingJobs}</span>
+              </div>
+            ) : jobsError ? (
+              <div className="px-5 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13.5px] text-rose-800 dark:text-rose-200">
+                <div className="flex items-start gap-2 min-w-0">
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                  <span className="break-words">{jobsError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void refreshJobs()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-500/40 text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0 self-start sm:self-center cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>{t.jobs.retry}</span>
+                </button>
+              </div>
+            ) : pendingJobs.length === 0 ? (
               <div className="px-5 py-8 text-center text-sm text-[#334155] dark:text-[#CBD5E1]">
                 {t.dashboard.noPendingJobs}
               </div>
@@ -379,8 +425,12 @@ export function DashboardModule() {
                             <span>{job.grade}</span>
                           </>
                         )}
-                        <span className="text-[#94A3B8]" aria-hidden="true">·</span>
-                        <span className="text-[#475569] dark:text-[#94A3B8]">{job.location}</span>
+                        {job.location && (
+                          <>
+                            <span className="text-[#94A3B8]" aria-hidden="true">·</span>
+                            <span className="text-[#475569] dark:text-[#94A3B8]">{job.location}</span>
+                          </>
+                        )}
                       </div>
                     </div>
                     <span

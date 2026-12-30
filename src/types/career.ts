@@ -15,11 +15,12 @@ export interface BaseRecord {
 }
 
 export type JobStage =
-  | 'saved'
+  | 'not_applied'
+  | 'in_progress'
   | 'applied'
-  | 'screening'
-  | 'interview'
-  | 'offer'
+  | 'waiting_exam'
+  | 'exam_attended'
+  | 'selected'
   | 'rejected';
 
 export type JobCategory =
@@ -39,7 +40,7 @@ export interface JobApplication extends BaseRecord {
   location: string;
   workType: 'remote' | 'hybrid' | 'onsite';
   stage: JobStage;
-  appliedDate: string;
+  appliedDate?: string;
   deadline?: string;
   salaryRange?: string;
   source: string;

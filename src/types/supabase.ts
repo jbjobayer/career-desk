@@ -1,3 +1,5 @@
+import type { JobCategory, JobStage } from './career';
+
 export type Json =
   | string
   | number
@@ -37,6 +39,21 @@ export interface UserProfileInput {
   career_targets: string;
 }
 
+export interface JobApplicationInput {
+  role: string;
+  company: string;
+  jobCategory: JobCategory;
+  grade?: string;
+  location: string;
+  workType: 'remote' | 'hybrid' | 'onsite';
+  stage: JobStage;
+  appliedDate?: string;
+  deadline?: string;
+  salaryRange?: string;
+  source?: string;
+  notes?: string;
+}
+
 export interface Database {
   public: {
     Tables: {
@@ -74,6 +91,63 @@ export interface Database {
           education?: Json;
           address?: string;
           career_targets?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      job_applications: {
+        Row: {
+          id: string;
+          user_id: string;
+          role: string;
+          company: string;
+          job_category: string;
+          grade: string;
+          location: string;
+          work_type: string;
+          status: string;
+          applied_date: string | null;
+          deadline: string | null;
+          salary_range: string;
+          source: string;
+          notes: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          role: string;
+          company: string;
+          job_category?: string;
+          grade?: string;
+          location?: string;
+          work_type?: string;
+          status?: string;
+          applied_date?: string | null;
+          deadline?: string | null;
+          salary_range?: string;
+          source?: string;
+          notes?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          role?: string;
+          company?: string;
+          job_category?: string;
+          grade?: string;
+          location?: string;
+          work_type?: string;
+          status?: string;
+          applied_date?: string | null;
+          deadline?: string | null;
+          salary_range?: string;
+          source?: string;
+          notes?: string;
           created_at?: string;
           updated_at?: string;
         };

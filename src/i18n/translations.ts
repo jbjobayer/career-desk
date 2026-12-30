@@ -118,6 +118,26 @@ export interface Dictionary {
     source: string;
     emptyTitle: string;
     emptyDesc: string;
+    sortBy: string;
+    sortDeadlineAsc: string;
+    sortDeadlineDesc: string;
+    sortNewest: string;
+    loadingJobs: string;
+    savingJob: string;
+    deletingJob: string;
+    retry: string;
+    missingTableTitle: string;
+    missingTableHint: string;
+    deleteConfirmTitle: string;
+    deleteConfirmDesc: string;
+    createdSuccess: string;
+    updatedSuccess: string;
+    statusUpdatedSuccess: string;
+    deletedSuccess: string;
+    roleRequired: string;
+    companyRequired: string;
+    resetFilters: string;
+    noDeadline: string;
   };
   planner: {
     addTask: string;
@@ -390,12 +410,13 @@ export const TRANSLATIONS: Record<Language, Dictionary> = {
       copied: 'কপি হয়েছে',
     },
     stages: {
-      saved: 'সংরক্ষিত (আবেদন বাকি)',
-      applied: 'আবেদিত',
-      screening: 'প্রিলি / লিখিত ধাপ',
-      interview: 'ভাইভা / ব্যবহারিক',
-      offer: 'সুপারিশপ্রাপ্ত / নির্বাচিত',
-      rejected: 'অনির্বাচিত',
+      not_applied: 'আবেদন করা হয়নি',
+      in_progress: 'আবেদন চলছে',
+      applied: 'আবেদন সম্পন্ন',
+      waiting_exam: 'পরীক্ষার অপেক্ষায়',
+      exam_attended: 'পরীক্ষায় অংশগ্রহণ',
+      selected: 'নির্বাচিত',
+      rejected: 'বাতিল',
     },
     jobCategories: {
       bcs: 'বিসিএস',
@@ -464,21 +485,41 @@ export const TRANSLATIONS: Record<Language, Dictionary> = {
       practiceTypingCta: 'অনুশীলন শুরু করুন',
     },
     jobs: {
-      addJob: 'নতুন আবেদন যোগ করুন',
-      editJob: 'আবেদন সম্পাদনা',
+      addJob: 'নতুন সার্কুলার যোগ করুন',
+      editJob: 'সার্কুলার সম্পাদনা',
       role: 'পদের নাম',
       company: 'প্রতিষ্ঠান / দপ্তর',
       jobCategory: 'চাকরির খাত',
       grade: 'গ্রেড',
       location: 'কর্মস্থল / জেলা',
       workType: 'কাজের ধরন',
-      stage: 'বর্তমান ধাপ',
+      stage: 'আবেদনের অবস্থা',
       appliedDate: 'আবেদনের তারিখ',
       deadline: 'আবেদনের শেষ তারিখ',
       salaryRange: 'বেতন স্কেল',
-      source: 'উৎস',
-      emptyTitle: 'এখনো কোনো চাকরির আবেদন নেই',
-      emptyDesc: 'সময়সীমা ও পরীক্ষার ধাপ ট্র্যাক করতে প্রথম আবেদনটি যোগ করুন।',
+      source: 'উৎস / পোর্টাল',
+      emptyTitle: 'এখনো কোনো চাকরির সার্কুলার নেই',
+      emptyDesc: 'সময়সীমা ও আবেদনের অবস্থা ট্র্যাক করতে আপনার প্রথম চাকরির সার্কুলারটি যোগ করুন।',
+      sortBy: 'সাজান',
+      sortDeadlineAsc: 'শেষ তারিখ (নিকটতম আগে)',
+      sortDeadlineDesc: 'শেষ তারিখ (দূরতম আগে)',
+      sortNewest: 'সর্বশেষ যোগ করা',
+      loadingJobs: 'Supabase থেকে চাকরির তথ্য লোড হচ্ছে...',
+      savingJob: 'সংরক্ষণ হচ্ছে...',
+      deletingJob: 'মুছে ফেলা হচ্ছে...',
+      retry: 'আবার চেষ্টা করুন',
+      missingTableTitle: 'job_applications টেবিল প্রস্তুত নয়',
+      missingTableHint: 'Supabase Dashboard → SQL Editor-এ supabase/migrations/20261231000000_create_job_applications.sql ফাইলটি রান করে পুনরায় চেষ্টা করুন।',
+      deleteConfirmTitle: 'সার্কুলার মুছে ফেলবেন?',
+      deleteConfirmDesc: 'এই চাকরির তথ্য Supabase ডাটাবেস থেকে স্থায়ীভাবে মুছে যাবে।',
+      createdSuccess: 'নতুন চাকরির সার্কুলার সফলভাবে সংরক্ষিত হয়েছে।',
+      updatedSuccess: 'চাকরির তথ্য সফলভাবে হালনাগাদ হয়েছে।',
+      statusUpdatedSuccess: 'আবেদনের অবস্থা আপডেট হয়েছে।',
+      deletedSuccess: 'চাকরির সার্কুলারটি মুছে ফেলা হয়েছে।',
+      roleRequired: 'পদের নাম লিখুন।',
+      companyRequired: 'প্রতিষ্ঠান বা দপ্তরের নাম লিখুন।',
+      resetFilters: 'ফিল্টার রিসেট করুন',
+      noDeadline: 'তারিখ নির্ধারিত নয়',
     },
     planner: {
       addTask: 'পড়ার কাজ যোগ করুন',
@@ -757,12 +798,13 @@ export const TRANSLATIONS: Record<Language, Dictionary> = {
       copied: 'Copied',
     },
     stages: {
-      saved: 'Saved (to apply)',
+      not_applied: 'Not applied',
+      in_progress: 'In progress',
       applied: 'Applied',
-      screening: 'Preli / Written',
-      interview: 'Viva / Practical',
-      offer: 'Selected / Offer',
-      rejected: 'Not selected',
+      waiting_exam: 'Waiting for exam',
+      exam_attended: 'Attended exam',
+      selected: 'Selected',
+      rejected: 'Cancelled',
     },
     jobCategories: {
       bcs: 'BCS',
@@ -831,21 +873,41 @@ export const TRANSLATIONS: Record<Language, Dictionary> = {
       practiceTypingCta: 'Start practice',
     },
     jobs: {
-      addJob: 'Add application',
-      editJob: 'Edit application',
+      addJob: 'Add circular',
+      editJob: 'Edit circular',
       role: 'Post / Role',
       company: 'Organization / Office',
       jobCategory: 'Sector',
       grade: 'Grade',
       location: 'Location / District',
       workType: 'Work type',
-      stage: 'Stage',
+      stage: 'Application status',
       appliedDate: 'Applied date',
       deadline: 'Application deadline',
       salaryRange: 'Pay scale',
-      source: 'Source',
-      emptyTitle: 'No job applications yet',
-      emptyDesc: 'Add your first application to track deadlines and exam stages in one place.',
+      source: 'Source / Portal',
+      emptyTitle: 'No job circulars yet',
+      emptyDesc: 'Add your first job circular to track deadlines and application status in Supabase.',
+      sortBy: 'Sort by',
+      sortDeadlineAsc: 'Deadline (soonest first)',
+      sortDeadlineDesc: 'Deadline (latest first)',
+      sortNewest: 'Recently added',
+      loadingJobs: 'Loading job data from Supabase...',
+      savingJob: 'Saving...',
+      deletingJob: 'Deleting...',
+      retry: 'Retry',
+      missingTableTitle: 'job_applications table not ready',
+      missingTableHint: 'Run supabase/migrations/20261231000000_create_job_applications.sql in Supabase Dashboard → SQL Editor and retry.',
+      deleteConfirmTitle: 'Delete circular?',
+      deleteConfirmDesc: 'This job record will be permanently removed from Supabase.',
+      createdSuccess: 'Job circular saved to Supabase.',
+      updatedSuccess: 'Job circular updated successfully.',
+      statusUpdatedSuccess: 'Application status updated.',
+      deletedSuccess: 'Job circular deleted.',
+      roleRequired: 'Please enter the post / role name.',
+      companyRequired: 'Please enter the organization name.',
+      resetFilters: 'Reset filters',
+      noDeadline: 'No deadline',
     },
     planner: {
       addTask: 'Add study task',

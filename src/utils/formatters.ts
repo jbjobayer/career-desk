@@ -120,7 +120,16 @@ export function formatTimeBD(time24: string | undefined, language: Language): st
   return `${hour12}:${minute} ${suffix}`;
 }
 
-/** Returns remaining days from a fixed reference date (or today) for deadline urgency labeling. */
+/** Returns the user's current local calendar date formatted as YYYY-MM-DD. */
+export function getTodayIsoDate(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/** Returns remaining days from a reference date (or today) for deadline urgency labeling. */
 export function getDaysRemaining(targetIsoDate: string | undefined, referenceIsoDate?: string): number | null {
   if (!targetIsoDate) return null;
   const targetMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(targetIsoDate);
@@ -139,7 +148,7 @@ export function getDaysRemaining(targetIsoDate: string | undefined, referenceIso
 export function formatDeadlineCountdown(
   targetIsoDate: string | undefined,
   language: Language,
-  referenceIsoDate = '2026-12-30',
+  referenceIsoDate?: string,
 ): string {
   const days = getDaysRemaining(targetIsoDate, referenceIsoDate);
   if (days === null) return '';

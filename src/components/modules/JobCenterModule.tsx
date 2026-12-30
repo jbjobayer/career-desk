@@ -1,9 +1,24 @@
 import React, { useMemo, useState } from 'react';
-import { Briefcase, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import {
+  AlertCircle,
+  Briefcase,
+  CheckCircle2,
+  Loader2,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useJobs } from '../../context/JobsContext';
 import type { JobApplication, JobCategory, JobStage } from '../../types/career';
-import { createRecordId } from '../../services/careerService';
-import { formatDateBD, formatDeadlineCountdown, getDaysRemaining } from '../../utils/formatters';
+import {
+  formatDateBD,
+  formatDeadlineCountdown,
+  getDaysRemaining,
+  getTodayIsoDate,
+} from '../../utils/formatters';
 import { SectionHeader } from '../ui/SectionHeader';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
@@ -11,9 +26,17 @@ import { Field, Input, Select, Textarea } from '../ui/Input';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { EmptyState } from '../ui/EmptyState';
 import { Modal } from '../ui/Modal';
-import { SampleNotice } from '../ui/SampleNotice';
 
-const STAGES: JobStage[] = ['saved', 'applied', 'screening', 'interview', 'offer', 'rejected'];
+const STAGES: JobStage[] = [
+  'not_applied',
+  'in_progress',
+  'applied',
+  'waiting_exam',
+  'exam_attended',
+  'selected',
+  'rejected',
+];
+
 const CATEGORIES: JobCategory[] = [
   'bcs',
   'government',
@@ -24,16 +47,20 @@ const CATEGORIES: JobCategory[] = [
   'other',
 ];
 
+type SortOption = 'deadline_asc' | 'deadline_desc' | 'newest';
+
 function stageBadgeClass(stage: JobStage): string {
   switch (stage) {
-    case 'offer':
+    case 'selected':
       return 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-200 dark:border-emerald-500/35';
-    case 'interview':
+    case 'exam_attended':
       return 'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-500/20 dark:text-orange-200 dark:border-orange-500/35';
-    case 'screening':
+    case 'waiting_exam':
       return 'bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-500/20 dark:text-purple-200 dark:border-purple-500/35';
     case 'applied':
       return 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-500/20 dark:text-blue-200 dark:border-blue-500/35';
+    case 'in_progress':
+      return 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-500/20 dark:text-sky-200 dark:border-sky-500/35';
     case 'rejected':
       return 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-500/20 dark:text-rose-200 dark:border-rose-500/35';
     default:
@@ -60,8 +87,8 @@ function categoryBadgeClass(category: JobCategory): string {
   }
 }
 
-function deadlineBadgeClass(deadline: string | undefined): string {
-  const days = getDaysRemaining(deadline, '2026-12-30');
+function deadlineBadgeClass(deadline: string | undefined, todayIso: string): string {
+  const days = getDaysRemaining(deadline, todayIso);
   if (days === null) return 'text-[#475569] dark:text-[#94A3B8]';
   if (days < 0) return 'bg-slate-100 text-slate-600 dark:bg-slate-500/20 dark:text-slate-300';
   if (days <= 3) return 'bg-rose-50 text-rose-700 border border-rose-200/90 dark:bg-rose-500/20 dark:text-rose-200 dark:border-rose-500/35';
@@ -91,8 +118,8 @@ const emptyForm = (): JobFormState => ({
   grade: '',
   location: '',
   workType: 'onsite',
-  stage: 'applied',
-  appliedDate: new Date().toISOString().slice(0, 10),
+  stage: 'not_applied',
+  appliedDate: '',
   deadline: '',
   salaryRange: '',
   source: '',
@@ -100,17 +127,51 @@ const emptyForm = (): JobFormState => ({
 });
 
 export function JobCenterModule() {
-  const { t, language, data, updateData } = useApp();
+  const { t, language } = useApp();
+  const {
+    jobs,
+    isLoading,
+    error,
+    missingTable,
+    refreshJobs,
+    addJob,
+    editJob,
+    changeJobStatus,
+    removeJob,
+  } = useJobs();
+
+  const todayIso = getTodayIsoDate();
+
   const [stageFilter, setStageFilter] = useState<'all' | JobStage>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | JobCategory>('all');
+  const [sortBy, setSortBy] = useState<SortOption>('deadline_asc');
   const [query, setQuery] = useState('');
+
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<JobFormState>(emptyForm());
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<JobApplication | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+
+  const showSuccess = (message: string) => {
+    setActionError(null);
+    setActionSuccess(message);
+    window.setTimeout(() => {
+      setActionSuccess((current) => (current === message ? null : current));
+    }, 3500);
+  };
 
   const filteredJobs = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return data.jobs.filter((job) => {
+    const filtered = jobs.filter((job) => {
       if (stageFilter !== 'all' && job.stage !== stageFilter) return false;
       if (categoryFilter !== 'all' && job.jobCategory !== categoryFilter) return false;
       if (!q) return true;
@@ -118,23 +179,51 @@ export function JobCenterModule() {
         job.role.toLowerCase().includes(q) ||
         job.company.toLowerCase().includes(q) ||
         job.location.toLowerCase().includes(q) ||
-        (job.grade ?? '').toLowerCase().includes(q)
+        (job.grade ?? '').toLowerCase().includes(q) ||
+        (job.source ?? '').toLowerCase().includes(q) ||
+        (job.notes ?? '').toLowerCase().includes(q)
       );
     });
-  }, [data.jobs, stageFilter, categoryFilter, query]);
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'newest') {
+        return b.createdAt.localeCompare(a.createdAt);
+      }
+      const aHas = Boolean(a.deadline);
+      const bHas = Boolean(b.deadline);
+      if (aHas && bHas) {
+        const cmp = (a.deadline ?? '').localeCompare(b.deadline ?? '');
+        if (cmp !== 0) return sortBy === 'deadline_asc' ? cmp : -cmp;
+      } else if (aHas !== bHas) {
+        return aHas ? -1 : 1;
+      }
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+  }, [jobs, stageFilter, categoryFilter, query, sortBy]);
 
   const filterOptions = [
-    { value: 'all' as const, label: t.common.all, count: data.jobs.length },
+    { value: 'all' as const, label: t.common.all, count: jobs.length },
     ...STAGES.map((stage) => ({
       value: stage,
       label: t.stages[stage],
-      count: data.jobs.filter((j) => j.stage === stage).length,
+      count: jobs.filter((j) => j.stage === stage).length,
     })),
   ];
+
+  const hasActiveFilters =
+    stageFilter !== 'all' || categoryFilter !== 'all' || query.trim().length > 0;
+
+  const resetFilters = () => {
+    setStageFilter('all');
+    setCategoryFilter('all');
+    setQuery('');
+    setSortBy('deadline_asc');
+  };
 
   const openAdd = () => {
     setEditingId(null);
     setForm(emptyForm());
+    setFormError(null);
     setModalOpen(true);
   };
 
@@ -148,80 +237,89 @@ export function JobCenterModule() {
       location: job.location,
       workType: job.workType,
       stage: job.stage,
-      appliedDate: job.appliedDate,
+      appliedDate: job.appliedDate ?? '',
       deadline: job.deadline ?? '',
       salaryRange: job.salaryRange ?? '',
       source: job.source,
       notes: job.notes ?? '',
     });
+    setFormError(null);
     setModalOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.role.trim() || !form.company.trim()) return;
-    const now = new Date().toISOString();
+    setFormError(null);
 
-    if (editingId) {
-      updateData((prev) => ({
-        ...prev,
-        jobs: prev.jobs.map((job) =>
-          job.id === editingId
-            ? {
-                ...job,
-                role: form.role.trim(),
-                company: form.company.trim(),
-                jobCategory: form.jobCategory,
-                grade: form.grade.trim() || undefined,
-                location: form.location.trim() || '—',
-                workType: form.workType,
-                stage: form.stage,
-                appliedDate: form.appliedDate,
-                deadline: form.deadline || undefined,
-                salaryRange: form.salaryRange.trim() || undefined,
-                source: form.source.trim() || 'অফিসিয়াল পোর্টাল',
-                notes: form.notes.trim() || undefined,
-                updatedAt: now,
-              }
-            : job,
-        ),
-      }));
-    } else {
-      const nextJob: JobApplication = {
-        id: createRecordId('job'),
-        origin: 'user',
-        role: form.role.trim(),
-        company: form.company.trim(),
-        jobCategory: form.jobCategory,
-        grade: form.grade.trim() || undefined,
-        location: form.location.trim() || '—',
-        workType: form.workType,
-        stage: form.stage,
-        appliedDate: form.appliedDate,
-        deadline: form.deadline || undefined,
-        salaryRange: form.salaryRange.trim() || undefined,
-        source: form.source.trim() || 'অফিসিয়াল পোর্টাল',
-        notes: form.notes.trim() || undefined,
-        createdAt: now,
-        updatedAt: now,
-      };
-      updateData((prev) => ({ ...prev, jobs: [nextJob, ...prev.jobs] }));
+    if (!form.role.trim()) {
+      setFormError(t.jobs.roleRequired);
+      return;
+    }
+    if (!form.company.trim()) {
+      setFormError(t.jobs.companyRequired);
+      return;
+    }
+
+    setSaving(true);
+    const payload = {
+      role: form.role.trim(),
+      company: form.company.trim(),
+      jobCategory: form.jobCategory,
+      grade: form.grade.trim(),
+      location: form.location.trim(),
+      workType: form.workType,
+      stage: form.stage,
+      appliedDate: form.appliedDate.trim() || undefined,
+      deadline: form.deadline.trim() || undefined,
+      salaryRange: form.salaryRange.trim(),
+      source: form.source.trim(),
+      notes: form.notes.trim(),
+    };
+
+    const result = editingId ? await editJob(editingId, payload) : await addJob(payload);
+    setSaving(false);
+
+    if (result.error) {
+      setFormError(result.error);
+      return;
     }
 
     setModalOpen(false);
+    showSuccess(editingId ? t.jobs.updatedSuccess : t.jobs.createdSuccess);
   };
 
-  const handleStageChange = (id: string, stage: JobStage) => {
-    updateData((prev) => ({
-      ...prev,
-      jobs: prev.jobs.map((job) =>
-        job.id === id ? { ...job, stage, updatedAt: new Date().toISOString() } : job,
-      ),
-    }));
+  const handleStageChange = async (id: string, stage: JobStage) => {
+    setActionError(null);
+    setUpdatingStatusId(id);
+    const result = await changeJobStatus(id, stage);
+    setUpdatingStatusId(null);
+
+    if (result.error) {
+      setActionError(result.error);
+      return;
+    }
+    showSuccess(t.jobs.statusUpdatedSuccess);
   };
 
-  const handleDelete = (id: string) => {
-    updateData((prev) => ({ ...prev, jobs: prev.jobs.filter((j) => j.id !== id) }));
+  const openDeleteConfirm = (job: JobApplication) => {
+    setDeleteError(null);
+    setDeleteTarget(job);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setDeleteError(null);
+    const result = await removeJob(deleteTarget.id);
+    setDeleting(false);
+
+    if (result.error) {
+      setDeleteError(result.error);
+      return;
+    }
+
+    setDeleteTarget(null);
+    showSuccess(t.jobs.deletedSuccess);
   };
 
   return (
@@ -231,19 +329,84 @@ export function JobCenterModule() {
         title={t.modules.jobs.title}
         subtitle={t.modules.jobs.subtitle}
         action={
-          <Button variant="primary" onClick={openAdd}>
-            <Plus className="h-4 w-4" />
-            <span>{t.jobs.addJob}</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="icon"
+              onClick={() => void refreshJobs()}
+              disabled={isLoading}
+              aria-label={t.jobs.retry}
+              title={t.jobs.retry}
+            >
+              <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+            </Button>
+            <Button variant="primary" onClick={openAdd} disabled={missingTable}>
+              <Plus className="h-4 w-4" />
+              <span>{t.jobs.addJob}</span>
+            </Button>
+          </div>
         }
         className="pb-1"
       />
 
-      <SampleNotice hasSampleItems={data.jobs.some((j) => j.origin === 'sample')} disclaimer />
+      {/* Error / Missing table banner */}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-rose-300 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-950/35 p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-[13.5px] text-rose-900 dark:text-rose-100 leading-[1.6]"
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <AlertCircle className="h-5 w-5 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+            <div className="space-y-1 min-w-0">
+              {missingTable && (
+                <p className="font-bold text-rose-950 dark:text-rose-100">
+                  {t.jobs.missingTableTitle}
+                </p>
+              )}
+              <p className="break-words">{error}</p>
+              {missingTable && (
+                <p className="text-xs text-rose-800 dark:text-rose-200/90 break-words">
+                  {t.jobs.missingTableHint}
+                </p>
+              )}
+            </div>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void refreshJobs()}
+            className="shrink-0 self-start"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>{t.jobs.retry}</span>
+          </Button>
+        </div>
+      )}
 
-      {/* Search + Sector filter */}
+      {/* Action feedback alerts */}
+      {actionError && !error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-300 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-950/35 px-4 py-3 text-[13.5px] font-medium text-rose-900 dark:text-rose-100 flex items-start gap-2 leading-[1.6]"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+          <span>{actionError}</span>
+        </div>
+      )}
+
+      {actionSuccess && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/35 px-4 py-3 text-[13.5px] font-medium text-emerald-950 dark:text-emerald-100 flex items-start gap-2 leading-[1.6]"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+          <span>{actionSuccess}</span>
+        </div>
+      )}
+
+      {/* Search + Sector filter + Deadline sort */}
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-        <div className="relative sm:col-span-5 lg:col-span-4">
+        <div className="relative sm:col-span-5 lg:col-span-5">
           <Search className="h-4 w-4 text-[#475569] dark:text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <Input
             type="search"
@@ -254,18 +417,32 @@ export function JobCenterModule() {
           />
         </div>
 
-        <div className="sm:col-span-4 lg:col-span-3">
+        <div className="sm:col-span-4 lg:col-span-4">
           <Select
             aria-label={t.jobs.jobCategory}
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value as 'all' | JobCategory)}
           >
-            <option value="all">{t.common.all} — {t.jobs.jobCategory}</option>
+            <option value="all">
+              {t.common.all} — {t.jobs.jobCategory}
+            </option>
             {CATEGORIES.map((cat) => (
               <option key={cat} value={cat}>
                 {t.jobCategories[cat]}
               </option>
             ))}
+          </Select>
+        </div>
+
+        <div className="sm:col-span-3 lg:col-span-3">
+          <Select
+            aria-label={t.jobs.sortBy}
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortOption)}
+          >
+            <option value="deadline_asc">{t.jobs.sortDeadlineAsc}</option>
+            <option value="deadline_desc">{t.jobs.sortDeadlineDesc}</option>
+            <option value="newest">{t.jobs.sortNewest}</option>
           </Select>
         </div>
       </div>
@@ -280,13 +457,20 @@ export function JobCenterModule() {
 
       {/* Applications table / mobile stacked list */}
       <Card padded={false} className="overflow-hidden">
-        {filteredJobs.length === 0 ? (
+        {isLoading ? (
+          <div className="py-14 px-5 flex flex-col items-center justify-center gap-3 text-center">
+            <Loader2 className="h-7 w-7 animate-spin text-blue-600 dark:text-blue-400" />
+            <p className="text-[14px] font-medium text-[#334155] dark:text-[#CBD5E1]">
+              {t.jobs.loadingJobs}
+            </p>
+          </div>
+        ) : filteredJobs.length === 0 ? (
           <EmptyState
             icon={<Briefcase className="h-5 w-5" />}
-            title={data.jobs.length === 0 ? t.jobs.emptyTitle : t.common.noResults}
-            description={data.jobs.length === 0 ? t.jobs.emptyDesc : t.common.noResultsDesc}
-            actionLabel={t.jobs.addJob}
-            onAction={openAdd}
+            title={jobs.length === 0 ? t.jobs.emptyTitle : t.common.noResults}
+            description={jobs.length === 0 ? t.jobs.emptyDesc : t.common.noResultsDesc}
+            actionLabel={jobs.length === 0 ? t.jobs.addJob : hasActiveFilters ? t.jobs.resetFilters : t.jobs.addJob}
+            onAction={jobs.length === 0 ? (missingTable ? undefined : openAdd) : hasActiveFilters ? resetFilters : openAdd}
           />
         ) : (
           <>
@@ -317,14 +501,18 @@ export function JobCenterModule() {
                           <span>{job.company}</span>
                           {job.location && (
                             <>
-                              <span className="text-[#94A3B8]" aria-hidden="true">·</span>
-                              <span className="text-[#475569] dark:text-[#94A3B8]">{job.location}</span>
+                              <span className="text-[#94A3B8]" aria-hidden="true">
+                                ·
+                              </span>
+                              <span className="text-[#475569] dark:text-[#94A3B8]">
+                                {job.location}
+                              </span>
                             </>
                           )}
                         </div>
-                        {job.origin === 'sample' && (
-                          <div className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-300">
-                            {t.common.sampleUnverifiedTag}
+                        {job.source && (
+                          <div className="mt-0.5 text-xs text-[#475569] dark:text-[#94A3B8]">
+                            {job.source}
                           </div>
                         )}
                       </td>
@@ -343,36 +531,45 @@ export function JobCenterModule() {
                         )}
                       </td>
                       <td className="py-4 px-4 whitespace-nowrap">
-                        <select
-                          aria-label={`${t.jobs.stage} — ${job.role}`}
-                          value={job.stage}
-                          onChange={(e) => handleStageChange(job.id, e.target.value as JobStage)}
-                          className={`text-[12.5px] font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/35 transition-colors ${stageBadgeClass(
-                            job.stage,
-                          )}`}
-                        >
-                          {STAGES.map((stage) => (
-                            <option
-                              key={stage}
-                              value={stage}
-                              className="bg-white text-[#0F172A] dark:bg-[#131C2E] dark:text-[#F8FAFC]"
-                            >
-                              {t.stages[stage]}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="inline-flex items-center gap-1.5">
+                          <select
+                            aria-label={`${t.jobs.stage} — ${job.role}`}
+                            value={job.stage}
+                            disabled={updatingStatusId === job.id}
+                            onChange={(e) =>
+                              void handleStageChange(job.id, e.target.value as JobStage)
+                            }
+                            className={`text-[12.5px] font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-blue-500/35 transition-colors ${stageBadgeClass(
+                              job.stage,
+                            )}`}
+                          >
+                            {STAGES.map((stage) => (
+                              <option
+                                key={stage}
+                                value={stage}
+                                className="bg-white text-[#0F172A] dark:bg-[#131C2E] dark:text-[#F8FAFC]"
+                              >
+                                {t.stages[stage]}
+                              </option>
+                            ))}
+                          </select>
+                          {updatingStatusId === job.id && (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600 dark:text-blue-400" />
+                          )}
+                        </div>
                       </td>
                       <td className="py-4 px-4 whitespace-nowrap">
                         <div className="font-mono tabular-nums text-[13px] font-medium text-[#0F172A] dark:text-[#F8FAFC]">
-                          {formatDateBD(job.deadline, language)}
+                          {job.deadline ? formatDateBD(job.deadline, language) : t.jobs.noDeadline}
                         </div>
                         {job.deadline && (
                           <span
                             className={`mt-1 inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold leading-[1.4] ${deadlineBadgeClass(
                               job.deadline,
+                              todayIso,
                             )}`}
                           >
-                            {formatDeadlineCountdown(job.deadline, language)}
+                            {formatDeadlineCountdown(job.deadline, language, todayIso)}
                           </span>
                         )}
                       </td>
@@ -394,7 +591,7 @@ export function JobCenterModule() {
                             variant="danger"
                             size="icon"
                             className="h-9 w-9"
-                            onClick={() => handleDelete(job.id)}
+                            onClick={() => openDeleteConfirm(job)}
                             aria-label={t.common.delete}
                           >
                             <Trash2 className="h-4 w-4" />
@@ -426,9 +623,10 @@ export function JobCenterModule() {
                       <span
                         className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold leading-[1.4] whitespace-nowrap ${deadlineBadgeClass(
                           job.deadline,
+                          todayIso,
                         )}`}
                       >
-                        {formatDeadlineCountdown(job.deadline, language)}
+                        {formatDeadlineCountdown(job.deadline, language, todayIso)}
                       </span>
                     )}
                   </div>
@@ -442,9 +640,9 @@ export function JobCenterModule() {
                       {job.company}
                       {job.location ? ` · ${job.location}` : ''}
                     </p>
-                    {job.origin === 'sample' && (
-                      <p className="text-xs font-medium text-amber-800 dark:text-amber-300 leading-[1.5]">
-                        {t.common.sampleUnverifiedTag}
+                    {job.source && (
+                      <p className="text-xs text-[#475569] dark:text-[#94A3B8] leading-[1.5]">
+                        {job.source}
                       </p>
                     )}
                   </div>
@@ -454,7 +652,7 @@ export function JobCenterModule() {
                     <span>
                       {t.jobs.deadline}:{' '}
                       <span className="font-mono tabular-nums font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-                        {formatDateBD(job.deadline, language)}
+                        {job.deadline ? formatDateBD(job.deadline, language) : t.jobs.noDeadline}
                       </span>
                     </span>
                     {job.salaryRange && (
@@ -466,31 +664,39 @@ export function JobCenterModule() {
 
                   {/* Interactive status + Edit/Delete buttons */}
                   <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[#EDF1F8] dark:border-[#1E2A40]">
-                    <select
-                      aria-label={`${t.jobs.stage} — ${job.role}`}
-                      value={job.stage}
-                      onChange={(e) => handleStageChange(job.id, e.target.value as JobStage)}
-                      className={`min-h-[40px] text-[13px] font-semibold px-3 py-1.5 rounded-xl border cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/35 ${stageBadgeClass(
-                        job.stage,
-                      )}`}
-                    >
-                      {STAGES.map((stage) => (
-                        <option
-                          key={stage}
-                          value={stage}
-                          className="bg-white text-[#0F172A] dark:bg-[#131C2E] dark:text-[#F8FAFC]"
-                        >
-                          {t.stages[stage]}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="inline-flex items-center gap-1.5">
+                      <select
+                        aria-label={`${t.jobs.stage} — ${job.role}`}
+                        value={job.stage}
+                        disabled={updatingStatusId === job.id}
+                        onChange={(e) =>
+                          void handleStageChange(job.id, e.target.value as JobStage)
+                        }
+                        className={`min-h-[40px] text-[13px] font-semibold px-3 py-1.5 rounded-xl border cursor-pointer disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-blue-500/35 ${stageBadgeClass(
+                          job.stage,
+                        )}`}
+                      >
+                        {STAGES.map((stage) => (
+                          <option
+                            key={stage}
+                            value={stage}
+                            className="bg-white text-[#0F172A] dark:bg-[#131C2E] dark:text-[#F8FAFC]"
+                          >
+                            {t.stages[stage]}
+                          </option>
+                        ))}
+                      </select>
+                      {updatingStatusId === job.id && (
+                        <Loader2 className="h-4 w-4 animate-spin text-blue-600 dark:text-blue-400" />
+                      )}
+                    </div>
 
                     <div className="flex items-center gap-2 shrink-0">
                       <Button variant="secondary" size="sm" onClick={() => openEdit(job)}>
                         <Pencil className="h-3.5 w-3.5" />
                         <span>{t.common.edit}</span>
                       </Button>
-                      <Button variant="danger" size="sm" onClick={() => handleDelete(job.id)}>
+                      <Button variant="danger" size="sm" onClick={() => openDeleteConfirm(job)}>
                         <Trash2 className="h-3.5 w-3.5" />
                         <span>{t.common.delete}</span>
                       </Button>
@@ -506,25 +712,39 @@ export function JobCenterModule() {
       {/* Add/Edit Modal */}
       <Modal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => {
+          if (!saving) setModalOpen(false);
+        }}
         title={editingId ? t.jobs.editJob : t.jobs.addJob}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setModalOpen(false)}>
+            <Button variant="secondary" onClick={() => setModalOpen(false)} disabled={saving}>
               {t.common.cancel}
             </Button>
-            <Button variant="primary" type="submit" form="job-form">
-              {t.common.save}
+            <Button variant="primary" type="submit" form="job-form" disabled={saving}>
+              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>{saving ? t.jobs.savingJob : t.common.save}</span>
             </Button>
           </>
         }
       >
-        <form id="job-form" onSubmit={handleSave} className="space-y-4">
+        <form id="job-form" onSubmit={(e) => void handleSave(e)} className="space-y-4">
+          {formError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-300 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-950/35 px-3.5 py-2.5 text-[13px] font-medium text-rose-900 dark:text-rose-100 flex items-start gap-2 leading-[1.55]"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+              <span>{formError}</span>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field htmlFor="job-role" label={t.jobs.role}>
               <Input
                 id="job-role"
                 required
+                disabled={saving}
                 value={form.role}
                 onChange={(e) => setForm({ ...form, role: e.target.value })}
               />
@@ -533,6 +753,7 @@ export function JobCenterModule() {
               <Input
                 id="job-company"
                 required
+                disabled={saving}
                 value={form.company}
                 onChange={(e) => setForm({ ...form, company: e.target.value })}
               />
@@ -543,6 +764,7 @@ export function JobCenterModule() {
             <Field htmlFor="job-category" label={t.jobs.jobCategory}>
               <Select
                 id="job-category"
+                disabled={saving}
                 value={form.jobCategory}
                 onChange={(e) =>
                   setForm({ ...form, jobCategory: e.target.value as JobCategory })
@@ -558,6 +780,7 @@ export function JobCenterModule() {
             <Field htmlFor="job-grade" label={t.jobs.grade}>
               <Input
                 id="job-grade"
+                disabled={saving}
                 value={form.grade}
                 onChange={(e) => setForm({ ...form, grade: e.target.value })}
                 placeholder="গ্রেড-৯ / গ্রেড-১৩"
@@ -569,6 +792,7 @@ export function JobCenterModule() {
             <Field htmlFor="job-location" label={t.jobs.location}>
               <Input
                 id="job-location"
+                disabled={saving}
                 value={form.location}
                 onChange={(e) => setForm({ ...form, location: e.target.value })}
                 placeholder="ঢাকা / সারা বাংলাদেশ"
@@ -577,6 +801,7 @@ export function JobCenterModule() {
             <Field htmlFor="job-stage" label={t.jobs.stage}>
               <Select
                 id="job-stage"
+                disabled={saving}
                 value={form.stage}
                 onChange={(e) => setForm({ ...form, stage: e.target.value as JobStage })}
               >
@@ -594,6 +819,7 @@ export function JobCenterModule() {
               <Input
                 id="job-applied"
                 type="date"
+                disabled={saving}
                 value={form.appliedDate}
                 onChange={(e) => setForm({ ...form, appliedDate: e.target.value })}
               />
@@ -602,6 +828,7 @@ export function JobCenterModule() {
               <Input
                 id="job-deadline"
                 type="date"
+                disabled={saving}
                 value={form.deadline}
                 onChange={(e) => setForm({ ...form, deadline: e.target.value })}
               />
@@ -612,6 +839,7 @@ export function JobCenterModule() {
             <Field htmlFor="job-salary" label={t.jobs.salaryRange}>
               <Input
                 id="job-salary"
+                disabled={saving}
                 value={form.salaryRange}
                 onChange={(e) => setForm({ ...form, salaryRange: e.target.value })}
                 placeholder="১১,০০০–২৬,৫৯০ টাকা"
@@ -620,6 +848,7 @@ export function JobCenterModule() {
             <Field htmlFor="job-source" label={t.jobs.source}>
               <Input
                 id="job-source"
+                disabled={saving}
                 value={form.source}
                 onChange={(e) => setForm({ ...form, source: e.target.value })}
                 placeholder="অফিসিয়াল পোর্টাল / পত্রিকা"
@@ -631,11 +860,62 @@ export function JobCenterModule() {
             <Textarea
               id="job-notes"
               rows={3}
+              disabled={saving}
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
             />
           </Field>
         </form>
+      </Modal>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+        title={t.jobs.deleteConfirmTitle}
+        maxWidth="max-w-md"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setDeleteTarget(null)}
+              disabled={deleting}
+            >
+              {t.common.cancel}
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => void confirmDelete()}
+              disabled={deleting}
+            >
+              {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>{deleting ? t.jobs.deletingJob : t.common.delete}</span>
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-[14px] text-[#334155] dark:text-[#CBD5E1] leading-[1.6]">
+          <p>{t.jobs.deleteConfirmDesc}</p>
+          {deleteTarget && (
+            <div className="rounded-xl border border-[#DDE4F0] dark:border-[#273651] bg-[#F8FAFE] dark:bg-[#0E1626] p-3">
+              <p className="font-bold text-[#0F172A] dark:text-[#F8FAFC]">{deleteTarget.role}</p>
+              <p className="text-[13px] text-[#475569] dark:text-[#94A3B8]">
+                {deleteTarget.company}
+              </p>
+            </div>
+          )}
+          {deleteError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-300 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-950/35 px-3.5 py-2.5 text-[13px] font-medium text-rose-900 dark:text-rose-100 flex items-start gap-2"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+              <span>{deleteError}</span>
+            </div>
+          )}
+        </div>
       </Modal>
     </div>
   );

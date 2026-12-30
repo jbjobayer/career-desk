@@ -1,5 +1,6 @@
 import { Briefcase, Clock, FileText, Target } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useJobs } from '../../context/JobsContext';
 import { WEEKLY_STUDY_HOURS_PREVIEW } from '../../data/sampleData';
 import type { JobStage } from '../../types/career';
 import { formatDateBD, localizeDigits } from '../../utils/formatters';
@@ -8,10 +9,19 @@ import { Card } from '../ui/Card';
 import { ProgressBar } from '../ui/ProgressBar';
 import { SampleNotice } from '../ui/SampleNotice';
 
-const FUNNEL_STAGES: JobStage[] = ['saved', 'applied', 'screening', 'interview', 'offer', 'rejected'];
+const FUNNEL_STAGES: JobStage[] = [
+  'not_applied',
+  'in_progress',
+  'applied',
+  'waiting_exam',
+  'exam_attended',
+  'selected',
+  'rejected',
+];
 
 export function ProgressReportModule() {
   const { t, language, data } = useApp();
+  const { jobs } = useJobs();
 
   const totalWeeklyHours = WEEKLY_STUDY_HOURS_PREVIEW.reduce((sum, h) => sum + h, 0).toFixed(1);
   const maxStudyBar = Math.max(...WEEKLY_STUDY_HOURS_PREVIEW, 1);
@@ -28,7 +38,7 @@ export function ProgressReportModule() {
   const maxWpm = Math.max(...typingHistory.map((s) => s.wpm), 45);
 
   const maxStageCount = Math.max(
-    ...FUNNEL_STAGES.map((stage) => data.jobs.filter((j) => j.stage === stage).length),
+    ...FUNNEL_STAGES.map((stage) => jobs.filter((j) => j.stage === stage).length),
     1,
   );
 
@@ -91,7 +101,7 @@ export function ProgressReportModule() {
                 {t.progress.summaryApplications}
               </p>
               <p className="mt-2 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-blue-700 dark:text-blue-300">
-                {localizeDigits(data.jobs.length, language)}
+                {localizeDigits(jobs.length, language)}
               </p>
             </div>
             <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm flex items-center justify-center shrink-0">
@@ -162,17 +172,19 @@ export function ProgressReportModule() {
 
           <div className="space-y-3.5 pt-1">
             {FUNNEL_STAGES.map((stage) => {
-              const count = data.jobs.filter((j) => j.stage === stage).length;
+              const count = jobs.filter((j) => j.stage === stage).length;
               const barColor =
-                stage === 'offer'
+                stage === 'selected'
                   ? 'bg-gradient-to-r from-emerald-500 to-green-500'
-                  : stage === 'interview'
+                  : stage === 'exam_attended'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-500'
-                  : stage === 'screening'
+                  : stage === 'waiting_exam'
                   ? 'bg-gradient-to-r from-purple-500 to-violet-500'
+                  : stage === 'in_progress'
+                  ? 'bg-gradient-to-r from-sky-500 to-blue-500'
                   : stage === 'rejected'
                   ? 'bg-gradient-to-r from-rose-500 to-red-500'
-                  : stage === 'saved'
+                  : stage === 'not_applied'
                   ? 'bg-slate-400 dark:bg-slate-500'
                   : 'bg-gradient-to-r from-blue-600 to-indigo-500';
 
