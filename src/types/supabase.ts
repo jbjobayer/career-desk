@@ -1,4 +1,10 @@
-import type { JobCategory, JobStage } from './career';
+import type {
+  JobCategory,
+  JobStage,
+  StudyRoutineType,
+  StudyTaskStatus,
+  TaskPriority,
+} from './career';
 
 export type Json =
   | string
@@ -51,6 +57,19 @@ export interface JobApplicationInput {
   deadline?: string;
   salaryRange?: string;
   source?: string;
+  notes?: string;
+}
+
+export interface StudyTaskInput {
+  title: string;
+  subject: string;
+  topic?: string;
+  routineType: StudyRoutineType;
+  dueDate: string;
+  startTime?: string;
+  durationMinutes: number;
+  priority: TaskPriority;
+  status: StudyTaskStatus;
   notes?: string;
 }
 
@@ -148,6 +167,81 @@ export interface Database {
           salary_range?: string;
           source?: string;
           notes?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      study_tasks: {
+        Row: {
+          id: string;
+          user_id: string;
+          title: string;
+          subject: string;
+          topic: string;
+          routine_type: string;
+          due_date: string;
+          start_time: string;
+          duration_minutes: number;
+          priority: string;
+          status: string;
+          completed: boolean;
+          notes: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          title: string;
+          subject?: string;
+          topic?: string;
+          routine_type?: string;
+          due_date: string;
+          start_time?: string;
+          duration_minutes?: number;
+          priority?: string;
+          status?: string;
+          completed?: boolean;
+          notes?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          title?: string;
+          subject?: string;
+          topic?: string;
+          routine_type?: string;
+          due_date?: string;
+          start_time?: string;
+          duration_minutes?: number;
+          priority?: string;
+          status?: string;
+          completed?: boolean;
+          notes?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      study_settings: {
+        Row: {
+          user_id: string;
+          daily_target_minutes: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          daily_target_minutes?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          daily_target_minutes?: number;
           created_at?: string;
           updated_at?: string;
         };

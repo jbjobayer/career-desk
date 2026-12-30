@@ -141,13 +141,54 @@ export interface Dictionary {
   };
   planner: {
     addTask: string;
+    editTask: string;
     subject: string;
+    topic: string;
+    routineType: string;
+    dailyRoutine: string;
+    weeklyRoutine: string;
     dueDate: string;
+    startTime: string;
     duration: string;
     priority: string;
+    status: string;
+    statuses: {
+      pending: string;
+      in_progress: string;
+      completed: string;
+      missed: string;
+    };
     completionRate: string;
     totalPlanned: string;
+    completedTime: string;
     remainingTasks: string;
+    dailyTargetTitle: string;
+    dailyTargetLabel: string;
+    saveTarget: string;
+    savingTarget: string;
+    targetSaved: string;
+    todayProgressLabel: string;
+    listView: string;
+    calendarView: string;
+    allSubjects: string;
+    allRoutines: string;
+    filterDate: string;
+    resetFilters: string;
+    loadingTasks: string;
+    savingTask: string;
+    deletingTask: string;
+    retry: string;
+    missingTableTitle: string;
+    missingTableHint: string;
+    deleteConfirmTitle: string;
+    deleteConfirmDesc: string;
+    createdSuccess: string;
+    updatedSuccess: string;
+    statusUpdatedSuccess: string;
+    deletedSuccess: string;
+    titleRequired: string;
+    dateRequired: string;
+    noTasksOnDay: string;
     emptyTitle: string;
     emptyDesc: string;
   };
@@ -523,15 +564,56 @@ export const TRANSLATIONS: Record<Language, Dictionary> = {
     },
     planner: {
       addTask: 'পড়ার কাজ যোগ করুন',
+      editTask: 'পড়ার কাজ সম্পাদনা',
       subject: 'বিষয়',
+      topic: 'টপিক / অধ্যায়',
+      routineType: 'রুটিনের ধরন',
+      dailyRoutine: 'দৈনিক',
+      weeklyRoutine: 'সাপ্তাহিক',
       dueDate: 'তারিখ',
+      startTime: 'শুরুর সময়',
       duration: 'সময়কাল (মিনিট)',
       priority: 'অগ্রাধিকার',
+      status: 'অবস্থা',
+      statuses: {
+        pending: 'Pending',
+        in_progress: 'In Progress',
+        completed: 'Completed',
+        missed: 'Missed',
+      },
       completionRate: 'সম্পন্ন হার',
       totalPlanned: 'মোট পরিকল্পনা',
+      completedTime: 'সম্পন্ন সময়',
       remainingTasks: 'বাকি কাজ',
+      dailyTargetTitle: 'দৈনিক Study Target',
+      dailyTargetLabel: 'প্রতিদিনের লক্ষ্য (মিনিট)',
+      saveTarget: 'লক্ষ্য সংরক্ষণ',
+      savingTarget: 'সংরক্ষণ হচ্ছে...',
+      targetSaved: 'দৈনিক Study Target সংরক্ষিত হয়েছে।',
+      todayProgressLabel: 'আজকের অর্জন',
+      listView: 'তালিকা',
+      calendarView: 'ক্যালেন্ডার',
+      allSubjects: 'সব বিষয়',
+      allRoutines: 'সব রুটিন',
+      filterDate: 'তারিখ অনুযায়ী ফিল্টার',
+      resetFilters: 'ফিল্টার রিসেট',
+      loadingTasks: 'Supabase থেকে স্টাডি রুটিন লোড হচ্ছে...',
+      savingTask: 'সংরক্ষণ হচ্ছে...',
+      deletingTask: 'মুছে ফেলা হচ্ছে...',
+      retry: 'আবার চেষ্টা করুন',
+      missingTableTitle: 'study_tasks / study_settings টেবিল প্রস্তুত নয়',
+      missingTableHint: 'Supabase Dashboard → SQL Editor-এ supabase/migrations/20261231120000_create_study_planner.sql ফাইলটি রান করে পুনরায় চেষ্টা করুন।',
+      deleteConfirmTitle: 'পড়ার কাজ মুছে ফেলবেন?',
+      deleteConfirmDesc: 'এই পড়ার রুটিনটি Supabase ডাটাবেস থেকে স্থায়ীভাবে মুছে যাবে।',
+      createdSuccess: 'নতুন পড়ার কাজ সফলভাবে সংরক্ষিত হয়েছে।',
+      updatedSuccess: 'পড়ার কাজ সফলভাবে হালনাগাদ হয়েছে।',
+      statusUpdatedSuccess: 'কাজের স্ট্যাটাস আপডেট হয়েছে।',
+      deletedSuccess: 'পড়ার কাজটি মুছে ফেলা হয়েছে।',
+      titleRequired: 'পড়ার কাজের শিরোনাম লিখুন।',
+      dateRequired: 'তারিখ নির্বাচন করুন।',
+      noTasksOnDay: 'এই তারিখে কোনো পড়ার কাজ নির্ধারিত নেই।',
       emptyTitle: 'আপনার স্টাডি রুটিন খালি',
-      emptyDesc: 'নিয়মিত প্রস্তুতির জন্য সময়কাল ও অগ্রাধিকারসহ পড়ার কাজ যোগ করুন।',
+      emptyDesc: 'নিয়মিত প্রস্তুতির জন্য দৈনিক বা সাপ্তাহিক পড়ার কাজ যোগ করুন।',
     },
     typing: {
       wpm: 'WPM',
@@ -911,15 +993,56 @@ export const TRANSLATIONS: Record<Language, Dictionary> = {
     },
     planner: {
       addTask: 'Add study task',
+      editTask: 'Edit study task',
       subject: 'Subject',
+      topic: 'Topic / Chapter',
+      routineType: 'Routine type',
+      dailyRoutine: 'Daily',
+      weeklyRoutine: 'Weekly',
       dueDate: 'Date',
+      startTime: 'Start time',
       duration: 'Duration (minutes)',
       priority: 'Priority',
+      status: 'Status',
+      statuses: {
+        pending: 'Pending',
+        in_progress: 'In Progress',
+        completed: 'Completed',
+        missed: 'Missed',
+      },
       completionRate: 'Completion',
       totalPlanned: 'Total planned',
+      completedTime: 'Completed time',
       remainingTasks: 'Remaining',
+      dailyTargetTitle: 'Daily Study Target',
+      dailyTargetLabel: 'Target per day (minutes)',
+      saveTarget: 'Save target',
+      savingTarget: 'Saving...',
+      targetSaved: 'Daily study target saved.',
+      todayProgressLabel: 'Today’s progress',
+      listView: 'List',
+      calendarView: 'Calendar',
+      allSubjects: 'All subjects',
+      allRoutines: 'All routines',
+      filterDate: 'Filter by date',
+      resetFilters: 'Reset filters',
+      loadingTasks: 'Loading study routine from Supabase...',
+      savingTask: 'Saving...',
+      deletingTask: 'Deleting...',
+      retry: 'Retry',
+      missingTableTitle: 'study_tasks / study_settings tables not ready',
+      missingTableHint: 'Run supabase/migrations/20261231120000_create_study_planner.sql in Supabase Dashboard → SQL Editor and retry.',
+      deleteConfirmTitle: 'Delete study task?',
+      deleteConfirmDesc: 'This study task will be permanently removed from Supabase.',
+      createdSuccess: 'Study task saved to Supabase.',
+      updatedSuccess: 'Study task updated successfully.',
+      statusUpdatedSuccess: 'Task status updated.',
+      deletedSuccess: 'Study task deleted.',
+      titleRequired: 'Please enter a study task title.',
+      dateRequired: 'Please choose a date.',
+      noTasksOnDay: 'No study tasks scheduled for this date.',
       emptyTitle: 'Your study routine is empty',
-      emptyDesc: 'Create daily study tasks with durations and priorities.',
+      emptyDesc: 'Create daily or weekly study tasks with topics, durations, and priorities.',
     },
     typing: {
       wpm: 'WPM',

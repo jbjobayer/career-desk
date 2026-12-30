@@ -33,7 +33,7 @@ export class LocalStorageAdapter implements CareerStorageAdapter {
       const fallback = createSampleWorkspace();
       return {
         jobs: [],
-        studyTasks: Array.isArray(parsed.studyTasks) ? parsed.studyTasks : fallback.studyTasks,
+        studyTasks: [],
         typingSessions: Array.isArray(parsed.typingSessions)
           ? parsed.typingSessions
           : fallback.typingSessions,
@@ -75,7 +75,7 @@ export class LocalStorageAdapter implements CareerStorageAdapter {
 
     const merged: CareerWorkspaceData = {
       jobs: [],
-      studyTasks: keepUser(current.studyTasks, sample.studyTasks),
+      studyTasks: [],
       typingSessions: keepUser(current.typingSessions, sample.typingSessions),
       examQuestions: keepUser(current.examQuestions, sample.examQuestions),
       notes: keepUser(current.notes, sample.notes),
@@ -96,7 +96,7 @@ export class LocalStorageAdapter implements CareerStorageAdapter {
 
     const cleaned: CareerWorkspaceData = {
       jobs: [],
-      studyTasks: onlyUser(current.studyTasks),
+      studyTasks: [],
       typingSessions: onlyUser(current.typingSessions),
       examQuestions: onlyUser(current.examQuestions),
       notes: onlyUser(current.notes),

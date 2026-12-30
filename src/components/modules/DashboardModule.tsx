@@ -18,9 +18,10 @@ import {
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { useJobs } from '../../context/JobsContext';
+import { useStudy } from '../../context/StudyContext';
 import { Card } from '../ui/Card';
 import { ProgressBar } from '../ui/ProgressBar';
-import type { JobStage } from '../../types/career';
+import type { JobStage, StudyTask } from '../../types/career';
 import { NAV_ITEMS, type ModuleId } from '../../types/navigation';
 import { MODULE_THEMES } from '../../utils/moduleTheme';
 import {
@@ -66,7 +67,7 @@ function getDeadlineBadgeClass(daysLeft: number | null): string {
 }
 
 export function DashboardModule() {
-  const { t, language, data, updateData, setActiveModule } = useApp();
+  const { t, language, data, setActiveModule } = useApp();
   const { displayName } = useAuth();
   const {
     jobs,
@@ -74,6 +75,14 @@ export function DashboardModule() {
     error: jobsError,
     refreshJobs,
   } = useJobs();
+  const {
+    tasks: studyTasks,
+    dailyTargetMinutes,
+    isLoading: studyLoading,
+    error: studyError,
+    refreshStudy,
+    changeTaskStatus,
+  } = useStudy();
   const referenceToday = getTodayIsoDate();
 
   const pendingJobs = jobs.filter(
@@ -89,12 +98,14 @@ export function DashboardModule() {
 
   const upcomingDeadlines = allUpcomingDeadlines.slice(0, 5);
 
-  const todayRoutine = data.studyTasks
+  const todayRoutine = studyTasks
     .filter((task) => task.dueDate === referenceToday)
     .slice(0, 5);
-  const routineList =
-    todayRoutine.length > 0 ? todayRoutine : data.studyTasks.slice(0, 5);
-  const completedRoutineCount = routineList.filter((task) => task.completed).length;
+  const allTodayTasks = studyTasks.filter((task) => task.dueDate === referenceToday);
+  const completedRoutineCount = allTodayTasks.filter((task) => task.status === 'completed').length;
+  const todayCompletedMinutes = allTodayTasks
+    .filter((task) => task.status === 'completed')
+    .reduce((sum, task) => sum + task.durationMinutes, 0);
 
   const upcomingExams = [...data.reminders]
     .filter((r) => !r.completed && (r.type === 'exam' || r.type === 'interview'))
@@ -122,13 +133,8 @@ export function DashboardModule() {
     .slice(0, 3);
   const recentDocs = data.vaultDocuments.slice(0, 3);
 
-  const toggleTask = (taskId: string) => {
-    updateData((prev) => ({
-      ...prev,
-      studyTasks: prev.studyTasks.map((task) =>
-        task.id === taskId ? { ...task, completed: !task.completed } : task,
-      ),
-    }));
+  const toggleTask = (task: StudyTask) => {
+    void changeTaskStatus(task.id, task.status === 'completed' ? 'pending' : 'completed');
   };
 
   const quickModules: ModuleId[] = [
@@ -147,7 +153,11 @@ export function DashboardModule() {
   const firstName = displayName.trim().split(' ')[0] || displayName;
 
   const routinePercent =
-    routineList.length > 0 ? Math.round((completedRoutineCount / routineList.length) * 100) : 0;
+    allTodayTasks.length > 0
+      ? Math.round((completedRoutineCount / allTodayTasks.length) * 100)
+      : dailyTargetMinutes > 0
+      ? Math.min(100, Math.round((todayCompletedMinutes / dailyTargetMinutes) * 100))
+      : 0;
 
   return (
     <div className="space-y-5 min-w-0">
@@ -462,30 +472,69 @@ export function DashboardModule() {
                   </h2>
                 </div>
                 <span className="text-[13px] font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
-                  {localizeDigits(routinePercent, language)}%
+                  {studyLoading || studyError ? '—' : `${localizeDigits(routinePercent, language)}%`}
                 </span>
               </div>
               <ProgressBar
-                value={routinePercent}
+                value={studyLoading || studyError ? 0 : routinePercent}
                 barClassName="bg-gradient-to-r from-emerald-500 to-teal-500"
               />
+              {!studyLoading && !studyError && (
+                <div className="flex items-center justify-between text-xs text-[#475569] dark:text-[#94A3B8] tabular-nums">
+                  <span>
+                    {t.planner.todayProgressLabel}:{' '}
+                    <span className="font-mono font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                      {localizeDigits(todayCompletedMinutes, language)} /{' '}
+                      {localizeDigits(dailyTargetMinutes, language)}
+                      {t.common.minutesShort}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveModule('planner')}
+                    className="font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+                  >
+                    {t.common.viewAll}
+                  </button>
+                </div>
+              )}
             </div>
 
-            {routineList.length === 0 ? (
+            {studyLoading ? (
+              <div className="px-5 py-8 flex items-center justify-center gap-2.5 text-sm text-[#334155] dark:text-[#CBD5E1]">
+                <Loader2 className="h-4 w-4 animate-spin text-emerald-600 dark:text-emerald-400" />
+                <span>{t.planner.loadingTasks}</span>
+              </div>
+            ) : studyError ? (
+              <div className="px-5 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13.5px] text-rose-800 dark:text-rose-200">
+                <div className="flex items-start gap-2 min-w-0">
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                  <span className="break-words">{studyError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void refreshStudy()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-500/40 text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0 self-start sm:self-center cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>{t.planner.retry}</span>
+                </button>
+              </div>
+            ) : todayRoutine.length === 0 ? (
               <div className="px-5 py-8 text-center text-sm text-[#334155] dark:text-[#CBD5E1]">
                 {t.dashboard.noTasksToday}
               </div>
             ) : (
               <div className="divide-y divide-[#E4E9F2] dark:divide-[#233047]">
-                {routineList.map((task) => (
+                {todayRoutine.map((task) => (
                   <button
                     key={task.id}
                     type="button"
-                    onClick={() => toggleTask(task.id)}
+                    onClick={() => toggleTask(task)}
                     className="w-full text-left px-4 sm:px-5 py-3.5 flex items-start gap-3 hover:bg-[#F5F8FE] dark:hover:bg-[#19243A] transition-colors duration-150 cursor-pointer min-w-0"
                   >
                     <span className="mt-1 shrink-0 text-[#64748B] dark:text-[#94A3B8]">
-                      {task.completed ? (
+                      {task.status === 'completed' ? (
                         <span className="h-[18px] w-[18px] rounded-md bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center">
                           <Check className="h-3.5 w-3.5" strokeWidth={3} />
                         </span>
@@ -496,7 +545,7 @@ export function DashboardModule() {
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <p
                         className={`text-[14.5px] font-semibold leading-[1.55] break-words ${
-                          task.completed
+                          task.status === 'completed'
                             ? 'line-through text-[#64748B] dark:text-[#64748B]'
                             : 'text-[#0F172A] dark:text-[#F8FAFC]'
                         }`}
@@ -505,7 +554,7 @@ export function DashboardModule() {
                       </p>
                       <p className="text-[12.5px] text-[#475569] dark:text-[#94A3B8] leading-[1.5] tabular-nums">
                         {task.subject} · {localizeDigits(task.durationMinutes, language)}
-                        {t.common.minutesShort} · {t.priorities[task.priority]}
+                        {t.common.minutesShort} · {t.planner.statuses[task.status]}
                       </p>
                     </div>
                   </button>

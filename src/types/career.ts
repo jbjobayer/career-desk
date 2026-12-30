@@ -49,12 +49,20 @@ export interface JobApplication extends BaseRecord {
 
 export type TaskPriority = 'high' | 'medium' | 'low';
 
+export type StudyTaskStatus = 'pending' | 'in_progress' | 'completed' | 'missed';
+
+export type StudyRoutineType = 'daily' | 'weekly';
+
 export interface StudyTask extends BaseRecord {
   title: string;
   subject: string;
+  topic?: string;
+  routineType: StudyRoutineType;
   dueDate: string;
+  startTime?: string;
   durationMinutes: number;
   priority: TaskPriority;
+  status: StudyTaskStatus;
   completed: boolean;
   notes?: string;
 }

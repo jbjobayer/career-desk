@@ -1,7 +1,7 @@
 import { Briefcase, Clock, FileText, Target } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useJobs } from '../../context/JobsContext';
-import { WEEKLY_STUDY_HOURS_PREVIEW } from '../../data/sampleData';
+import { useStudy } from '../../context/StudyContext';
 import type { JobStage } from '../../types/career';
 import { formatDateBD, localizeDigits } from '../../utils/formatters';
 import { SectionHeader } from '../ui/SectionHeader';
@@ -19,12 +19,42 @@ const FUNNEL_STAGES: JobStage[] = [
   'rejected',
 ];
 
+function getLast7Days(): { iso: string; dayIndex: number }[] {
+  const days: { iso: string; dayIndex: number }[] = [];
+  const base = new Date();
+  base.setHours(0, 0, 0, 0);
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const d = new Date(base);
+    d.setDate(base.getDate() - offset);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate(),
+    ).padStart(2, '0')}`;
+    // Map JS getDay() (0=Sun..6=Sat) to weekDays starting Sat (0=Sat,1=Sun..6=Fri)
+    const dayIndex = (d.getDay() + 1) % 7;
+    days.push({ iso, dayIndex });
+  }
+  return days;
+}
+
 export function ProgressReportModule() {
   const { t, language, data } = useApp();
   const { jobs } = useJobs();
+  const { tasks: studyTasks } = useStudy();
 
-  const totalWeeklyHours = WEEKLY_STUDY_HOURS_PREVIEW.reduce((sum, h) => sum + h, 0).toFixed(1);
-  const maxStudyBar = Math.max(...WEEKLY_STUDY_HOURS_PREVIEW, 1);
+  const last7Days = getLast7Days();
+  const weeklySeries = last7Days.map(({ iso, dayIndex }) => {
+    const minutes = studyTasks
+      .filter((task) => task.dueDate === iso && task.status === 'completed')
+      .reduce((sum, task) => sum + task.durationMinutes, 0);
+    return {
+      iso,
+      label: t.progress.weekDays[dayIndex] ?? '',
+      hours: Number((minutes / 60).toFixed(1)),
+    };
+  });
+
+  const totalWeeklyHours = weeklySeries.reduce((sum, d) => sum + d.hours, 0).toFixed(1);
+  const maxStudyBar = Math.max(...weeklySeries.map((d) => d.hours), 1);
 
   const avgAccuracy =
     data.typingSessions.length > 0
@@ -143,21 +173,21 @@ export function ProgressReportModule() {
           </div>
 
           <div className="h-52 flex items-end justify-between gap-1.5 sm:gap-3 pt-4">
-            {WEEKLY_STUDY_HOURS_PREVIEW.map((hours, idx) => {
-              const heightPct = Math.round((hours / maxStudyBar) * 100);
+            {weeklySeries.map((entry) => {
+              const heightPct = Math.round((entry.hours / maxStudyBar) * 100);
               return (
-                <div key={idx} className="flex-1 min-w-0 flex flex-col items-center gap-2 h-full">
+                <div key={entry.iso} className="flex-1 min-w-0 flex flex-col items-center gap-2 h-full">
                   <span className="text-xs font-semibold font-mono tabular-nums text-[#334155] dark:text-[#CBD5E1]">
-                    {localizeDigits(hours, language)}
+                    {localizeDigits(entry.hours, language)}
                   </span>
                   <div className="w-full flex-1 flex items-end justify-center">
                     <div
                       className="w-full max-w-[40px] rounded-t-lg bg-gradient-to-t from-blue-600 to-indigo-500 dark:from-blue-500 dark:to-indigo-400 transition-all duration-300 shadow-xs"
-                      style={{ height: `${Math.max(heightPct, 8)}%` }}
+                      style={{ height: `${entry.hours > 0 ? Math.max(heightPct, 10) : 4}%` }}
                     />
                   </div>
                   <span className="text-xs font-semibold text-[#334155] dark:text-[#CBD5E1] leading-[1.4]">
-                    {t.progress.weekDays[idx]}
+                    {entry.label}
                   </span>
                 </div>
               );
