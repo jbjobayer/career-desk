@@ -23,6 +23,7 @@ import { useJobs } from '../../context/JobsContext';
 import { useStudy } from '../../context/StudyContext';
 import { useExamBank } from '../../context/ExamBankContext';
 import { useNotes } from '../../context/NotesContext';
+import { useVault } from '../../context/VaultContext';
 import { Card } from '../ui/Card';
 import { ProgressBar } from '../ui/ProgressBar';
 import type { JobStage, StudyTask } from '../../types/career';
@@ -96,6 +97,7 @@ export function DashboardModule() {
     refreshExamBank,
   } = useExamBank();
   const { notes: supabaseNotes } = useNotes();
+  const { items: vaultItems, folders: vaultFolders, topics: vaultTopics } = useVault();
   const referenceToday = getTodayIsoDate();
 
   const pendingJobs = jobs.filter(
@@ -158,7 +160,11 @@ export function DashboardModule() {
   const recentNotes = [...supabaseNotes]
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, 3);
-  const recentDocs = data.vaultDocuments.slice(0, 3);
+  const vaultFolderMap = new Map(vaultFolders.map((f) => [f.id, f.name]));
+  const vaultTopicMap = new Map(vaultTopics.map((tp) => [tp.id, tp.name]));
+  const recentDocs = [...vaultItems]
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 3);
 
   const toggleTask = (task: StudyTask) => {
     void changeTaskStatus(task.id, task.status === 'completed' ? 'pending' : 'completed');
@@ -815,24 +821,32 @@ export function DashboardModule() {
                 </p>
               ) : (
                 <div className="divide-y divide-[#E4E9F2] dark:divide-[#233047]">
-                  {recentDocs.map((doc) => (
-                    <button
-                      key={doc.id}
-                      type="button"
-                      onClick={() => setActiveModule('vault')}
-                      className="w-full text-left py-3 flex items-start gap-2.5 hover:text-sky-700 dark:hover:text-sky-300 transition-colors cursor-pointer min-w-0"
-                    >
-                      <FileText className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0 mt-1" />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[14.5px] font-semibold text-[#0F172A] dark:text-[#F8FAFC] leading-[1.55] py-0.5 truncate">
-                          {doc.name}
-                        </p>
-                        <p className="mt-0.5 text-[12.5px] text-[#475569] dark:text-[#94A3B8] leading-[1.5]">
-                          {t.vaultCategories[doc.category]} · {formatDateBD(doc.issuedDate, language)}
-                        </p>
-                      </div>
-                    </button>
-                  ))}
+                  {recentDocs.map((doc) => {
+                    const folderLabel = doc.folderId ? vaultFolderMap.get(doc.folderId) : '';
+                    const topicLabel = doc.topicId ? vaultTopicMap.get(doc.topicId) : '';
+                    const categoryLabel =
+                      [folderLabel || doc.category || (language === 'bn' ? 'সাধারণ' : 'General'), topicLabel]
+                        .filter(Boolean)
+                        .join(' · ');
+                    return (
+                      <button
+                        key={doc.id}
+                        type="button"
+                        onClick={() => setActiveModule('vault')}
+                        className="w-full text-left py-3 flex items-start gap-2.5 hover:text-sky-700 dark:hover:text-sky-300 transition-colors cursor-pointer min-w-0"
+                      >
+                        <FileText className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0 mt-1" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[14.5px] font-semibold text-[#0F172A] dark:text-[#F8FAFC] leading-[1.55] py-0.5 truncate">
+                            {doc.title || (language === 'bn' ? 'শিরোনামহীন তথ্য' : 'Untitled Info')}
+                          </p>
+                          <p className="mt-0.5 text-[12.5px] text-[#475569] dark:text-[#94A3B8] leading-[1.5]">
+                            {categoryLabel} · {formatDateBD(doc.updatedAt.slice(0, 10), language)}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>

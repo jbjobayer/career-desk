@@ -686,6 +686,156 @@ export interface Database {
         };
         Relationships: [];
       };
+      vault_folders: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          name: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          name?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      vault_topics: {
+        Row: {
+          id: string;
+          user_id: string;
+          folder_id: string;
+          name: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          folder_id: string;
+          name: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          folder_id?: string;
+          name?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      vault_items: {
+        Row: {
+          id: string;
+          user_id: string;
+          folder_id: string | null;
+          topic_id: string | null;
+          item_type: string;
+          title: string;
+          category: string;
+          content: string;
+          content_html: string;
+          is_favorite: boolean;
+          expiry_date: string | null;
+          topics: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          folder_id?: string | null;
+          topic_id?: string | null;
+          item_type?: string;
+          title?: string;
+          category?: string;
+          content?: string;
+          content_html?: string;
+          is_favorite?: boolean;
+          expiry_date?: string | null;
+          topics?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          folder_id?: string | null;
+          topic_id?: string | null;
+          item_type?: string;
+          title?: string;
+          category?: string;
+          content?: string;
+          content_html?: string;
+          is_favorite?: boolean;
+          expiry_date?: string | null;
+          topics?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      vault_attachments: {
+        Row: {
+          id: string;
+          user_id: string;
+          item_id: string;
+          folder_id: string | null;
+          topic_id: string;
+          topic_label: string;
+          file_name: string;
+          storage_path: string;
+          file_type: string;
+          file_size: number;
+          page_count: number | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          item_id: string;
+          folder_id?: string | null;
+          topic_id?: string;
+          topic_label?: string;
+          file_name: string;
+          storage_path: string;
+          file_type: string;
+          file_size: number;
+          page_count?: number | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          item_id?: string;
+          folder_id?: string | null;
+          topic_id?: string;
+          topic_label?: string;
+          file_name?: string;
+          storage_path?: string;
+          file_type?: string;
+          file_size?: number;
+          page_count?: number | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;

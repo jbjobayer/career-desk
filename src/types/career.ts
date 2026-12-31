@@ -279,6 +279,52 @@ export type VaultCategory =
   | 'offer_letter'
   | 'other';
 
+export interface VaultFolderItem {
+  id: string;
+  userId: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VaultTopicItem {
+  id: string;
+  userId: string;
+  folderId: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VaultItem extends BaseRecord {
+  folderId?: string | null;
+  topicId?: string | null;
+  itemType: NoteType;
+  title: string;
+  category: string;
+  content: string;
+  contentHtml?: string;
+  isFavorite?: boolean;
+  expiryDate?: string;
+  topics?: NoteTopic[];
+}
+
+export interface VaultAttachment {
+  id: string;
+  userId: string;
+  itemId: string;
+  folderId?: string | null;
+  topicId: string;
+  topicLabel: string;
+  fileName: string;
+  storagePath: string;
+  fileType: SupportedAttachmentMime;
+  fileSize: number;
+  pageCount?: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface VaultDocument extends BaseRecord {
   name: string;
   category: VaultCategory;

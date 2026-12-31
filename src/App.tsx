@@ -10,6 +10,7 @@ import { JobsProvider } from './context/JobsContext';
 import { StudyProvider } from './context/StudyContext';
 import { ExamBankProvider } from './context/ExamBankContext';
 import { NotesProvider } from './context/NotesContext';
+import { VaultProvider } from './context/VaultContext';
 import { AUTH_TRANSLATIONS } from './i18n/authTranslations';
 import { AuthScreen } from './components/auth/AuthScreen';
 import { AppShell } from './components/layout/AppShell';
@@ -91,9 +92,11 @@ function AuthGate() {
       <StudyProvider>
         <ExamBankProvider>
           <NotesProvider>
-            <AppShell>
-              <ActiveModuleView />
-            </AppShell>
+            <VaultProvider>
+              <AppShell>
+                <ActiveModuleView />
+              </AppShell>
+            </VaultProvider>
           </NotesProvider>
         </ExamBankProvider>
       </StudyProvider>
