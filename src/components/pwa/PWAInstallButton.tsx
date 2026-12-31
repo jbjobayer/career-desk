@@ -11,6 +11,7 @@ export function PWAInstallButton() {
     isInstalled,
     isIOS,
     isIOSSafari,
+    isInIframe,
     isInstalling,
     hasNativePrompt,
     promptNativeInstall,
@@ -26,8 +27,10 @@ export function PWAInstallButton() {
 
   const handleInstallClick = async () => {
     if (hasNativePrompt) {
-      await promptNativeInstall();
-      return;
+      const outcome = await promptNativeInstall();
+      if (outcome !== 'unavailable') {
+        return;
+      }
     }
     setGuideOpen(true);
   };
@@ -172,10 +175,18 @@ export function PWAInstallButton() {
             </div>
           ) : (
             <div className="space-y-3">
+              {isInIframe && (
+                <p className="text-[13px] rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-3 py-2.5 text-amber-800 dark:text-amber-200 leading-[1.55]">
+                  {isBn
+                    ? 'প্রিভিউ ফ্রেমের ভেতর থেকে ব্রাউজার অ্যাপ ইনস্টল করতে দেয় না। সরাসরি আপনার লাইভ Vercel HTTPS লিংকটি Android Chrome ব্রাউজারে খুলে ইনস্টল করুন।'
+                    : 'Browsers block app installation inside an embedded preview frame. Open your live HTTPS site directly in Chrome to install.'}
+                </p>
+              )}
+
               <p className="text-[13px] text-[#475569] dark:text-[#94A3B8] leading-[1.6]">
                 {isBn
-                  ? 'এই মুহূর্তে ব্রাউজার সরাসরি ইনস্টল পপ-আপ দেয়নি। নিচের ধাপে সহজেই ইনস্টল করুন:'
-                  : 'Your browser has not triggered the automatic prompt yet. You can install manually:'}
+                  ? 'এটি একটি Web App (PWA)—তাই আলাদা APK ডাউনলোড হয় না। সরাসরি Chrome থেকেই নিচের ধাপে ফোনের Home Screen-এ ইনস্টল করুন:'
+                  : 'This is a Progressive Web App (PWA), so no APK file downloads. Install it directly to your Home Screen from Chrome:'}
               </p>
 
               <ol className="space-y-3 text-[13.5px] text-[#334155] dark:text-[#CBD5E1]">
