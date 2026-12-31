@@ -6,6 +6,7 @@ type ButtonSize = 'sm' | 'md' | 'icon';
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  icon?: React.ReactNode;
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
@@ -32,6 +33,8 @@ export function Button({
   size = 'md',
   className = '',
   type = 'button',
+  icon,
+  children,
   ...props
 }: ButtonProps) {
   return (
@@ -39,6 +42,9 @@ export function Button({
       type={type}
       className={`inline-flex items-center whitespace-nowrap shrink-0 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/45 dark:focus-visible:ring-[#60A5FA]/55 disabled:opacity-50 disabled:pointer-events-none cursor-pointer ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
       {...props}
-    />
+    >
+      {icon}
+      {children}
+    </button>
   );
 }

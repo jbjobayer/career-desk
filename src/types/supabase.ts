@@ -836,6 +836,36 @@ export interface Database {
         };
         Relationships: [];
       };
+      tool_preferences: {
+        Row: {
+          user_id: string;
+          favorites: Json;
+          recent_tools: Json;
+          admit_cards: Json;
+          countdowns: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          favorites?: Json;
+          recent_tools?: Json;
+          admit_cards?: Json;
+          countdowns?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          favorites?: Json;
+          recent_tools?: Json;
+          admit_cards?: Json;
+          countdowns?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;

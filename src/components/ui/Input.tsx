@@ -26,26 +26,32 @@ export function Field({ htmlFor, label, children, className = '' }: FieldLabelPr
 
 export function Input({
   className = '',
+  label,
   ...props
-}: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={`min-h-[42px] h-[42px] ${baseFieldClass} ${className}`} {...props} />;
+}: React.InputHTMLAttributes<HTMLInputElement> & { label?: string }) {
+  const control = <input className={`min-h-[42px] h-[42px] ${baseFieldClass} ${className}`} {...props} />;
+  return label ? <Field label={label}>{control}</Field> : control;
 }
 
 export function Select({
   className = '',
+  label,
   children,
   ...props
-}: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
+}: React.SelectHTMLAttributes<HTMLSelectElement> & { label?: string }) {
+  const control = (
     <select className={`min-h-[42px] h-[42px] ${baseFieldClass} ${className}`} {...props}>
       {children}
     </select>
   );
+  return label ? <Field label={label}>{control}</Field> : control;
 }
 
 export function Textarea({
   className = '',
+  label,
   ...props
-}: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={`py-2.5 leading-[1.65] ${baseFieldClass} ${className}`} {...props} />;
+}: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string }) {
+  const control = <textarea className={`py-2.5 leading-[1.65] ${baseFieldClass} ${className}`} {...props} />;
+  return label ? <Field label={label}>{control}</Field> : control;
 }

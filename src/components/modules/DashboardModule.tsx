@@ -175,6 +175,7 @@ export function DashboardModule() {
     'planner',
     'typing',
     'exams',
+    'tools',
     'notes',
     'vault',
     'knowledge',

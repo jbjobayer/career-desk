@@ -484,6 +484,164 @@ async function startServer() {
     }
   });
 
+  // POST /api/tools/proofread (Bangla Spellcheck & English Grammar Check)
+  app.post('/api/tools/proofread', verifyCallerIfSupabaseConfigured, async (req, res) => {
+    const ai = createGeminiClient();
+    if (!ai) {
+      res.status(503).json(buildMissingKeyPayload());
+      return;
+    }
+
+    const body = req.body as { text?: unknown; mode?: unknown };
+    const text = typeof body?.text === 'string' ? body.text.trim() : '';
+    const mode = body?.mode === 'bn-spell' ? 'bn-spell' : 'en-grammar';
+
+    if (text.length < 3) {
+      res.status(400).json({ error: 'অনুগ্রহ করে যাচাই করার জন্য টেক্সট লিখুন।' });
+      return;
+    }
+    if (text.length > 15000) {
+      res.status(400).json({ error: 'একবারে সর্বোচ্চ ১৫,০০০ অক্ষর যাচাই করা যাবে।' });
+      return;
+    }
+
+    const instruction =
+      mode === 'bn-spell'
+        ? 'You are an expert Bangla Academy standard Bengali proofreader. Check spelling, punctuation (including দাঁড়ি ।), and broken conjuncts/suffixes. Preserve meaning and return clean correctedText plus concise Bengali reasons in issues[].'
+        : 'You are an expert English grammar, spelling, and punctuation editor. Check spelling, grammar, articles, tense agreement, and punctuation. Return correctedText plus concise explanations in issues[].';
+
+    const schema = {
+      type: 'object',
+      properties: {
+        correctedText: { type: 'string' },
+        summary: { type: 'string' },
+        issues: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              original: { type: 'string' },
+              suggestion: { type: 'string' },
+              reason: { type: 'string' },
+            },
+            required: ['original', 'suggestion', 'reason'],
+          },
+        },
+      },
+      required: ['correctedText', 'summary', 'issues'],
+    };
+
+    try {
+      const interaction = await ai.interactions.create({
+        model: GEMINI_MODEL,
+        store: false,
+        system_instruction: instruction,
+        input: [{ type: 'text', text }],
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema,
+        },
+      });
+      const raw = interaction.output_text?.trim() || '{}';
+      const cleaned = raw.replace(/^```json\s*/i, '').replace(/\s*```$/i, '').trim();
+      const parsed = JSON.parse(cleaned) as {
+        correctedText?: unknown;
+        summary?: unknown;
+        issues?: unknown;
+      };
+      res.json({
+        correctedText: typeof parsed.correctedText === 'string' ? parsed.correctedText : text,
+        summary: typeof parsed.summary === 'string' ? parsed.summary : '',
+        issues: Array.isArray(parsed.issues) ? parsed.issues.slice(0, 40) : [],
+      });
+    } catch (err) {
+      const { status, message } = extractSafeErrorMessage(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
+  // POST /api/tools/ocr-extract (High-accuracy multimodal OCR & table extraction)
+  app.post('/api/tools/ocr-extract', verifyCallerIfSupabaseConfigured, async (req, res) => {
+    const ai = createGeminiClient();
+    if (!ai) {
+      res.status(503).json(buildMissingKeyPayload());
+      return;
+    }
+
+    const body = req.body as {
+      imageBase64?: unknown;
+      mimeType?: unknown;
+      mode?: unknown;
+      languageHint?: unknown;
+    };
+
+    const imageBase64 = typeof body?.imageBase64 === 'string' ? body.imageBase64.trim() : '';
+    const mimeType =
+      typeof body?.mimeType === 'string' && ALLOWED_IMAGE_MIMES.has(body.mimeType)
+        ? body.mimeType
+        : 'image/jpeg';
+    const mode = body?.mode === 'table' ? 'table' : 'text';
+    const languageHint =
+      typeof body?.languageHint === 'string' ? body.languageHint.slice(0, 60) : 'Bangla & English';
+
+    if (!imageBase64 || imageBase64.length > 6_000_000) {
+      res.status(400).json({ error: 'সঠিক এবং পরিমিত আকারের ছবি প্রদান করুন।' });
+      return;
+    }
+
+    const schema = {
+      type: 'object',
+      properties: {
+        text: { type: 'string' },
+        rows: {
+          type: 'array',
+          items: {
+            type: 'array',
+            items: { type: 'string' },
+          },
+        },
+      },
+      required: ['text', 'rows'],
+    };
+
+    const prompt =
+      mode === 'table'
+        ? `Perform exact OCR on this image (${languageHint}). Extract every table row and column accurately into rows (2D array of strings) AND a readable text representation in text. Do not invent data.`
+        : `Perform exact OCR transcription on this image (${languageHint}). Preserve paragraph breaks accurately in text, and leave rows empty unless there is a table.`;
+
+    try {
+      const interaction = await ai.interactions.create({
+        model: GEMINI_MODEL,
+        store: false,
+        input: [
+          { type: 'image', mime_type: mimeType, data: imageBase64 },
+          { type: 'text', text: prompt },
+        ],
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema,
+        },
+      });
+      const raw = interaction.output_text?.trim() || '{}';
+      const cleaned = raw.replace(/^```json\s*/i, '').replace(/\s*```$/i, '').trim();
+      const parsed = JSON.parse(cleaned) as { text?: unknown; rows?: unknown };
+      const rows = Array.isArray(parsed.rows)
+        ? parsed.rows
+            .filter((r): r is unknown[] => Array.isArray(r))
+            .map((r) => r.map((c) => (typeof c === 'string' ? c : String(c ?? ''))))
+        : [];
+      res.json({
+        text: typeof parsed.text === 'string' ? parsed.text : '',
+        rows,
+      });
+    } catch (err) {
+      const { status, message } = extractSafeErrorMessage(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
   // Unknown API route handler
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found.' });

@@ -25,6 +25,7 @@ import { KnowledgeBaseModule } from './components/modules/KnowledgeBaseModule';
 import { AIAssistantModule } from './components/modules/AIAssistantModule';
 import { ProgressReportModule } from './components/modules/ProgressReportModule';
 import { CalendarModule } from './components/modules/CalendarModule';
+import { ToolsHubModule } from './components/modules/ToolsHubModule';
 import { ProfileModule } from './components/modules/ProfileModule';
 import { SettingsModule } from './components/modules/SettingsModule';
 
@@ -54,6 +55,8 @@ function ActiveModuleView() {
       return <ProgressReportModule />;
     case 'calendar':
       return <CalendarModule />;
+    case 'tools':
+      return <ToolsHubModule />;
     case 'profile':
       return <ProfileModule />;
     case 'settings':

@@ -12,6 +12,7 @@ import {
   CalendarDays,
   UserCircle,
   Settings,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -27,6 +28,7 @@ export type ModuleId =
   | 'assistant'
   | 'progress'
   | 'calendar'
+  | 'tools'
   | 'profile'
   | 'settings';
 
@@ -49,6 +51,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   { id: 'exams', group: 'preparation', icon: FileQuestion },
   { id: 'assistant', group: 'preparation', icon: Sparkles },
   { id: 'progress', group: 'preparation', icon: BarChart3 },
+  { id: 'tools', group: 'preparation', icon: Wrench },
 
   { id: 'notes', group: 'archive', icon: NotebookPen },
   { id: 'vault', group: 'archive', icon: FolderLock },

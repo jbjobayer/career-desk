@@ -121,6 +121,15 @@ export const MODULE_THEMES: Record<ModuleId, ModuleTheme> = {
     hoverBorder: 'hover:border-orange-300 dark:hover:border-orange-500/50',
     bar: 'bg-orange-500 dark:bg-orange-400',
   },
+  tools: {
+    iconBg: 'bg-cyan-50 text-cyan-600 dark:bg-cyan-500/15 dark:text-cyan-400',
+    iconGradient: 'from-cyan-600 to-blue-600',
+    text: 'text-cyan-600 dark:text-cyan-400',
+    activeBg: 'bg-cyan-50 dark:bg-cyan-500/15',
+    activeText: 'text-cyan-700 dark:text-cyan-300',
+    hoverBorder: 'hover:border-cyan-300 dark:hover:border-cyan-500/50',
+    bar: 'bg-cyan-600 dark:bg-cyan-400',
+  },
   profile: {
     iconBg: 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400',
     iconGradient: 'from-blue-600 to-sky-600',

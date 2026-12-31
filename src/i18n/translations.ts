@@ -391,6 +391,11 @@ export const TRANSLATIONS: Record<Language, Dictionary> = {
         title: 'ক্যালেন্ডার ও রিমাইন্ডার',
         subtitle: 'আবেদনের শেষ তারিখ, পরীক্ষা ও ভাইভা সময়সূচি মনে রাখুন।',
       },
+      tools: {
+        label: 'টুলস হাব',
+        title: 'টুলস হাব',
+        subtitle: 'ডকুমেন্ট স্ক্যানার, ছবি, PDF, টেক্সট, OCR ও চাকরি-প্রস্তুতির ৯১টি কার্যকর টুলস।',
+      },
       profile: {
         label: 'প্রোফাইল',
         title: 'প্রোফাইল',
@@ -819,6 +824,11 @@ export const TRANSLATIONS: Record<Language, Dictionary> = {
         label: 'Calendar & Reminders',
         title: 'Calendar & Reminders',
         subtitle: 'Manage application deadlines, exams, and viva dates.',
+      },
+      tools: {
+        label: 'Tools Hub',
+        title: 'Tools Hub',
+        subtitle: '91 utilities across document scanning, images, PDF, text, OCR, and career calculators.',
       },
       profile: {
         label: 'Profile',
