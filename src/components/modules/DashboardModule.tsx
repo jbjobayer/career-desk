@@ -22,6 +22,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useJobs } from '../../context/JobsContext';
 import { useStudy } from '../../context/StudyContext';
 import { useExamBank } from '../../context/ExamBankContext';
+import { useNotes } from '../../context/NotesContext';
 import { Card } from '../ui/Card';
 import { ProgressBar } from '../ui/ProgressBar';
 import type { JobStage, StudyTask } from '../../types/career';
@@ -94,6 +95,7 @@ export function DashboardModule() {
     error: examsError,
     refreshExamBank,
   } = useExamBank();
+  const { notes: supabaseNotes } = useNotes();
   const referenceToday = getTodayIsoDate();
 
   const pendingJobs = jobs.filter(
@@ -153,7 +155,7 @@ export function DashboardModule() {
         )
       : 0;
 
-  const recentNotes = [...data.notes]
+  const recentNotes = [...supabaseNotes]
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, 3);
   const recentDocs = data.vaultDocuments.slice(0, 3);

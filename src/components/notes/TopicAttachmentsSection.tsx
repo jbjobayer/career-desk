@@ -50,6 +50,7 @@ interface UploadQueueItem {
 
 interface TopicAttachmentsSectionProps {
   note: NoteItem;
+  assignedTopic?: { id: string; label: string } | null;
   onUpdateTopics: (noteId: string, topics: NoteTopic[]) => void;
   onCountChange?: (noteId: string, count: number) => void;
 }
@@ -58,6 +59,7 @@ const DEFAULT_TOPIC_ID = 'general';
 
 export function TopicAttachmentsSection({
   note,
+  assignedTopic,
   onUpdateTopics,
   onCountChange,
 }: TopicAttachmentsSectionProps) {
@@ -89,7 +91,7 @@ export function TopicAttachmentsSection({
 
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
-  // Combine default topic + note's custom topics + any topics discovered from Supabase metadata.
+  // Combine default topic + assigned topic + note's custom topics + any topics discovered from Supabase metadata.
   const topics = useMemo<NoteTopic[]>(() => {
     const map = new Map<string, NoteTopic>();
     const defaultLabel = isBn ? 'সাধারণ' : 'General';
@@ -99,8 +101,16 @@ export function TopicAttachmentsSection({
       createdAt: note.createdAt,
     });
 
+    if (assignedTopic && assignedTopic.id && assignedTopic.id !== DEFAULT_TOPIC_ID) {
+      map.set(assignedTopic.id, {
+        id: assignedTopic.id,
+        label: assignedTopic.label,
+        createdAt: note.createdAt,
+      });
+    }
+
     for (const t of note.topics ?? []) {
-      if (t.id && t.id !== DEFAULT_TOPIC_ID) {
+      if (t.id && t.id !== DEFAULT_TOPIC_ID && !map.has(t.id)) {
         map.set(t.id, t);
       }
     }
@@ -116,7 +126,7 @@ export function TopicAttachmentsSection({
     }
 
     return Array.from(map.values());
-  }, [note.topics, note.createdAt, attachments, isBn]);
+  }, [note.topics, note.createdAt, assignedTopic, attachments, isBn]);
 
   const loadAttachments = useCallback(async () => {
     if (!user || !isConfigured) {

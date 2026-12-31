@@ -237,10 +237,31 @@ export interface NoteAttachment {
   updatedAt: string;
 }
 
+export interface NoteSubjectItem {
+  id: string;
+  userId: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NoteTopicItem {
+  id: string;
+  userId: string;
+  subjectId: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface NoteItem extends BaseRecord {
+  subjectId?: string | null;
+  topicId?: string | null;
   title: string;
   category: string;
   content: string;
+  contentHtml?: string;
+  isFavorite?: boolean;
   pinned: boolean;
   topics?: NoteTopic[];
 }

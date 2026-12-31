@@ -2,6 +2,7 @@ import { Briefcase, Clock, FileText, Target } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useJobs } from '../../context/JobsContext';
 import { useStudy } from '../../context/StudyContext';
+import { useNotes } from '../../context/NotesContext';
 import type { JobStage } from '../../types/career';
 import { formatDateBD, localizeDigits } from '../../utils/formatters';
 import { SectionHeader } from '../ui/SectionHeader';
@@ -40,6 +41,7 @@ export function ProgressReportModule() {
   const { t, language, data } = useApp();
   const { jobs } = useJobs();
   const { tasks: studyTasks } = useStudy();
+  const { notes: supabaseNotes } = useNotes();
 
   const last7Days = getLast7Days();
   const weeklySeries = last7Days.map(({ iso, dayIndex }) => {
@@ -149,7 +151,7 @@ export function ProgressReportModule() {
                 {t.progress.summaryNotes}
               </p>
               <p className="mt-2 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-orange-700 dark:text-orange-300">
-                {localizeDigits(data.notes.length, language)}
+                {localizeDigits(supabaseNotes.length, language)}
               </p>
             </div>
             <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 text-white shadow-sm flex items-center justify-center shrink-0">
@@ -277,10 +279,7 @@ export function ProgressReportModule() {
       </Card>
 
       <SampleNotice
-        hasSampleItems={
-          data.typingSessions.some((s) => s.origin === 'sample') ||
-          data.notes.some((n) => n.origin === 'sample')
-        }
+        hasSampleItems={data.typingSessions.some((s) => s.origin === 'sample')}
       />
     </div>
   );

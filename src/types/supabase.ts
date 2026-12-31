@@ -299,6 +299,105 @@ export interface Database {
         };
         Relationships: [];
       };
+      note_subjects: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          name: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          name?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      note_topics: {
+        Row: {
+          id: string;
+          user_id: string;
+          subject_id: string;
+          name: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          subject_id: string;
+          name: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          subject_id?: string;
+          name?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      notes: {
+        Row: {
+          id: string;
+          user_id: string;
+          subject_id: string | null;
+          topic_id: string | null;
+          title: string;
+          category: string;
+          content: string;
+          content_html: string;
+          is_favorite: boolean;
+          pinned: boolean;
+          topics: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          subject_id?: string | null;
+          topic_id?: string | null;
+          title?: string;
+          category?: string;
+          content?: string;
+          content_html?: string;
+          is_favorite?: boolean;
+          pinned?: boolean;
+          topics?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          subject_id?: string | null;
+          topic_id?: string | null;
+          title?: string;
+          category?: string;
+          content?: string;
+          content_html?: string;
+          is_favorite?: boolean;
+          pinned?: boolean;
+          topics?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       exam_admins: {
         Row: {
           user_id: string;
