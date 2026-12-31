@@ -299,6 +299,285 @@ export interface Database {
         };
         Relationships: [];
       };
+      exam_admins: {
+        Row: {
+          user_id: string;
+          created_at: string;
+        };
+        Insert: {
+          user_id: string;
+          created_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      subjects: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          name: string;
+          description: string;
+          is_shared: boolean;
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string | null;
+          name: string;
+          description?: string;
+          is_shared?: boolean;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string | null;
+          name?: string;
+          description?: string;
+          is_shared?: boolean;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      topics: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          subject_id: string;
+          name: string;
+          is_shared: boolean;
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string | null;
+          subject_id: string;
+          name: string;
+          is_shared?: boolean;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string | null;
+          subject_id?: string;
+          name?: string;
+          is_shared?: boolean;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      questions: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          subject_id: string;
+          topic_id: string | null;
+          question_text: string;
+          options: Json;
+          correct_index: number;
+          explanation: string;
+          difficulty: string;
+          source: string;
+          exam_name: string;
+          source_type: string;
+          source_page: string;
+          is_shared: boolean;
+          status: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string | null;
+          subject_id: string;
+          topic_id?: string | null;
+          question_text: string;
+          options: Json;
+          correct_index: number;
+          explanation?: string;
+          difficulty?: string;
+          source?: string;
+          exam_name?: string;
+          source_type?: string;
+          source_page?: string;
+          is_shared?: boolean;
+          status?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string | null;
+          subject_id?: string;
+          topic_id?: string | null;
+          question_text?: string;
+          options?: Json;
+          correct_index?: number;
+          explanation?: string;
+          difficulty?: string;
+          source?: string;
+          exam_name?: string;
+          source_type?: string;
+          source_page?: string;
+          is_shared?: boolean;
+          status?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      exams: {
+        Row: {
+          id: string;
+          user_id: string;
+          title: string;
+          subject_id: string | null;
+          topic_ids: Json;
+          question_ids: Json;
+          difficulty: string;
+          total_questions: number;
+          duration_minutes: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          title: string;
+          subject_id?: string | null;
+          topic_ids?: Json;
+          question_ids?: Json;
+          difficulty?: string;
+          total_questions: number;
+          duration_minutes: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          title?: string;
+          subject_id?: string | null;
+          topic_ids?: Json;
+          question_ids?: Json;
+          difficulty?: string;
+          total_questions?: number;
+          duration_minutes?: number;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      exam_attempts: {
+        Row: {
+          id: string;
+          user_id: string;
+          exam_id: string | null;
+          title: string;
+          subject_id: string | null;
+          subject_name: string;
+          topic_names: Json;
+          difficulty: string;
+          total_questions: number;
+          correct_count: number;
+          wrong_count: number;
+          unanswered_count: number;
+          score: number;
+          percentage: number;
+          duration_seconds: number;
+          allowed_minutes: number;
+          started_at: string;
+          submitted_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          exam_id?: string | null;
+          title?: string;
+          subject_id?: string | null;
+          subject_name?: string;
+          topic_names?: Json;
+          difficulty?: string;
+          total_questions: number;
+          correct_count?: number;
+          wrong_count?: number;
+          unanswered_count?: number;
+          score?: number;
+          percentage?: number;
+          duration_seconds?: number;
+          allowed_minutes?: number;
+          started_at?: string;
+          submitted_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          exam_id?: string | null;
+          title?: string;
+          subject_id?: string | null;
+          subject_name?: string;
+          topic_names?: Json;
+          difficulty?: string;
+          total_questions?: number;
+          correct_count?: number;
+          wrong_count?: number;
+          unanswered_count?: number;
+          score?: number;
+          percentage?: number;
+          duration_seconds?: number;
+          allowed_minutes?: number;
+          started_at?: string;
+          submitted_at?: string;
+        };
+        Relationships: [];
+      };
+      exam_answers: {
+        Row: {
+          id: string;
+          user_id: string;
+          attempt_id: string;
+          question_id: string | null;
+          question_snapshot: Json;
+          selected_index: number | null;
+          correct_index: number;
+          is_correct: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          attempt_id: string;
+          question_id?: string | null;
+          question_snapshot?: Json;
+          selected_index?: number | null;
+          correct_index: number;
+          is_correct?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          attempt_id?: string;
+          question_id?: string | null;
+          question_snapshot?: Json;
+          selected_index?: number | null;
+          correct_index?: number;
+          is_correct?: boolean;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;

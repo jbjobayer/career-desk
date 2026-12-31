@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   ArrowRight,
+  Award,
   BookOpenCheck,
   Briefcase,
   CalendarClock,
@@ -8,6 +9,7 @@ import {
   Check,
   FileText,
   FolderLock,
+  GraduationCap,
   Keyboard,
   Loader2,
   NotebookPen,
@@ -19,6 +21,7 @@ import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { useJobs } from '../../context/JobsContext';
 import { useStudy } from '../../context/StudyContext';
+import { useExamBank } from '../../context/ExamBankContext';
 import { Card } from '../ui/Card';
 import { ProgressBar } from '../ui/ProgressBar';
 import type { JobStage, StudyTask } from '../../types/career';
@@ -84,6 +87,13 @@ export function DashboardModule() {
     refreshStudy,
     changeTaskStatus,
   } = useStudy();
+  const {
+    attempts: examAttempts,
+    stats: examStats,
+    isLoading: examsLoading,
+    error: examsError,
+    refreshExamBank,
+  } = useExamBank();
   const referenceToday = getTodayIsoDate();
 
   const pendingJobs = jobs.filter(
@@ -827,6 +837,172 @@ export function DashboardModule() {
           </div>
         </Card>
       </div>
+
+      {/* Exam & Question Bank Live Summary */}
+      <Card className="space-y-4 min-w-0">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="h-9 w-9 rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400 flex items-center justify-center shrink-0">
+              <GraduationCap className="h-[18px] w-[18px]" strokeWidth={2} />
+            </span>
+            <h2 className="text-[15.5px] font-bold text-[#0F172A] dark:text-[#F8FAFC] leading-[1.5] py-0.5 truncate">
+              {language === 'bn' ? 'প্রশ্নব্যাংক ও পরীক্ষার সারাংশ' : 'Exam & Question Bank Overview'}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveModule('exams')}
+            className="inline-flex items-center gap-1 text-[13px] font-semibold text-violet-700 dark:text-violet-300 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <span>{t.common.viewAll}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {examsLoading ? (
+          <div className="py-6 flex items-center justify-center gap-2.5 text-sm text-[#334155] dark:text-[#CBD5E1]">
+            <Loader2 className="h-4 w-4 animate-spin text-violet-600 dark:text-violet-400" />
+            <span>
+              {language === 'bn' ? 'পরীক্ষার তথ্য লোড হচ্ছে…' : 'Loading exam overview…'}
+            </span>
+          </div>
+        ) : examsError ? (
+          <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13.5px] text-rose-800 dark:text-rose-200">
+            <div className="flex items-start gap-2 min-w-0">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+              <span className="break-words">{examsError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void refreshExamBank()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-500/40 text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0 self-start sm:self-center cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>{language === 'bn' ? 'আবার চেষ্টা' : 'Retry'}</span>
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="rounded-xl border border-violet-200/80 dark:border-violet-500/25 bg-violet-50/60 dark:bg-violet-500/10 p-3.5">
+                <p className="text-xs font-semibold text-violet-800 dark:text-violet-300">
+                  {language === 'bn' ? 'মোট MCQ প্রশ্ন' : 'Total MCQs'}
+                </p>
+                <p className="text-2xl font-bold font-mono tabular-nums text-violet-900 dark:text-violet-100 mt-1">
+                  {localizeDigits(examStats.totalQuestions, language)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-500/25 bg-emerald-50/60 dark:bg-emerald-500/10 p-3.5">
+                <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
+                  <Award className="h-3.5 w-3.5" />
+                  <span>{language === 'bn' ? 'সেরা স্কোর' : 'Best Score'}</span>
+                </p>
+                <p className="text-2xl font-bold font-mono tabular-nums text-emerald-900 dark:text-emerald-100 mt-1">
+                  {localizeDigits(examStats.bestScorePercent.toFixed(1), language)}%
+                </p>
+              </div>
+              <div className="rounded-xl border border-blue-200/80 dark:border-blue-500/25 bg-blue-50/60 dark:bg-blue-500/10 p-3.5">
+                <p className="text-xs font-semibold text-blue-800 dark:text-blue-300">
+                  {language === 'bn' ? 'সর্বশেষ পরীক্ষা' : 'Latest Exam'}
+                </p>
+                <p className="text-sm font-bold text-blue-900 dark:text-blue-100 mt-1 truncate">
+                  {examStats.latestAttempt
+                    ? `${localizeDigits(examStats.latestAttempt.percentage.toFixed(0), language)}%`
+                    : '—'}
+                </p>
+                {examStats.latestAttempt && (
+                  <p className="text-[11px] text-blue-700/90 dark:text-blue-300/90 truncate">
+                    {examStats.latestAttempt.title}
+                  </p>
+                )}
+              </div>
+              <div className="rounded-xl border border-slate-200 dark:border-slate-600/40 bg-slate-50 dark:bg-slate-800/40 p-3.5">
+                <p className="text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                  {language === 'bn' ? 'মোট সম্পন্ন পরীক্ষা' : 'Exams Taken'}
+                </p>
+                <p className="text-2xl font-bold font-mono tabular-nums text-[#0F172A] dark:text-[#F8FAFC] mt-1">
+                  {localizeDigits(examStats.totalAttempts, language)}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-1">
+              {/* Per-subject MCQ counts */}
+              <div className="space-y-2 min-w-0">
+                <p className="text-[13px] font-bold text-[#1E293B] dark:text-[#E2E8F0]">
+                  {language === 'bn' ? 'বিষয়ভিত্তিক প্রশ্ন সংখ্যা' : 'Questions by Subject'}
+                </p>
+                {examStats.subjectCounts.length === 0 ? (
+                  <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                    {language === 'bn' ? 'কোনো বিষয় যুক্ত নেই।' : 'No subjects yet.'}
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {examStats.subjectCounts.slice(0, 8).map((sc) => (
+                      <div
+                        key={sc.subjectId}
+                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[#E4E9F2] dark:border-[#233047] bg-[#F8FAFC] dark:bg-[#0E1626] text-[13px]"
+                      >
+                        <span className="truncate font-medium text-[#1E293B] dark:text-[#E2E8F0]">
+                          {sc.subjectName}
+                        </span>
+                        <span className="font-mono font-bold text-violet-700 dark:text-violet-300 shrink-0">
+                          {localizeDigits(sc.count, language)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Recent exam attempts */}
+              <div className="space-y-2 min-w-0">
+                <p className="text-[13px] font-bold text-[#1E293B] dark:text-[#E2E8F0]">
+                  {language === 'bn' ? 'সাম্প্রতিক পরীক্ষার ফলাফল' : 'Recent Exam Results'}
+                </p>
+                {examAttempts.length === 0 ? (
+                  <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                    {language === 'bn'
+                      ? 'এখনো কোনো পরীক্ষা দেননি। পরীক্ষা দিন ট্যাব থেকে শুরু করুন।'
+                      : 'No exams taken yet. Start one in Exam Bank.'}
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[#E4E9F2] dark:divide-[#233047] rounded-xl border border-[#E4E9F2] dark:border-[#233047] overflow-hidden">
+                    {examAttempts.slice(0, 4).map((att) => (
+                      <button
+                        key={att.id}
+                        type="button"
+                        onClick={() => setActiveModule('exams')}
+                        className="w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-3 bg-white dark:bg-[#0E1626] hover:bg-[#F5F8FE] dark:hover:bg-[#19243A] transition-colors cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-[13.5px] font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                            {att.title}
+                          </p>
+                          <p className="text-[11.5px] text-[#475569] dark:text-[#94A3B8]">
+                            {att.subjectName} · {formatDateBD(att.submittedAt.slice(0, 10), language)}
+                          </p>
+                        </div>
+                        <span
+                          className={`font-mono text-sm font-bold tabular-nums shrink-0 ${
+                            att.percentage >= 80
+                              ? 'text-emerald-700 dark:text-emerald-300'
+                              : att.percentage >= 50
+                              ? 'text-blue-700 dark:text-blue-300'
+                              : 'text-rose-700 dark:text-rose-300'
+                          }`}
+                        >
+                          {localizeDigits(att.percentage.toFixed(0), language)}%
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </Card>
 
       {/* Colorful coordinated Module Explorer Cards */}
       <div className="space-y-3.5 pt-1">

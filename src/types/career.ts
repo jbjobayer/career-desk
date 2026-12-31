@@ -94,6 +94,123 @@ export interface ExamQuestion extends BaseRecord {
   explanation: string;
 }
 
+export type QuestionDifficulty = 'easy' | 'medium' | 'hard';
+export type QuestionSourceType = 'manual' | 'ai_text' | 'ai_pdf' | 'bulk_import';
+export type QuestionStatus = 'draft' | 'published';
+
+export interface ExamSubject {
+  id: string;
+  userId: string | null;
+  name: string;
+  description: string;
+  isShared: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExamTopic {
+  id: string;
+  userId: string | null;
+  subjectId: string;
+  name: string;
+  isShared: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BankQuestion {
+  id: string;
+  userId: string | null;
+  subjectId: string;
+  topicId: string | null;
+  questionText: string;
+  options: [string, string, string, string];
+  correctIndex: number;
+  explanation: string;
+  difficulty: QuestionDifficulty;
+  source: string;
+  examName: string;
+  sourceType: QuestionSourceType;
+  sourcePage: string;
+  isShared: boolean;
+  status: QuestionStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DraftMCQ {
+  tempId: string;
+  questionText: string;
+  options: [string, string, string, string];
+  correctIndex: number;
+  explanation: string;
+  difficulty: QuestionDifficulty;
+  source: string;
+  examName: string;
+  sourceType: QuestionSourceType;
+  sourcePage: string;
+  subjectId: string;
+  topicId: string | null;
+  errors?: string[];
+  isDuplicate?: boolean;
+  duplicateReason?: string;
+}
+
+export interface ExamConfig {
+  title: string;
+  subjectId: string;
+  topicIds: string[];
+  questionCount: number;
+  durationMinutes: number;
+  difficulty: QuestionDifficulty | 'all';
+}
+
+export interface ExamQuestionSnapshot {
+  questionText: string;
+  options: [string, string, string, string];
+  explanation: string;
+  subjectName: string;
+  topicName: string;
+  difficulty: QuestionDifficulty;
+  source: string;
+  examName: string;
+}
+
+export interface ExamAnswerRecord {
+  id: string;
+  userId: string;
+  attemptId: string;
+  questionId: string | null;
+  questionSnapshot: ExamQuestionSnapshot;
+  selectedIndex: number | null;
+  correctIndex: number;
+  isCorrect: boolean;
+  createdAt: string;
+}
+
+export interface ExamAttemptRecord {
+  id: string;
+  userId: string;
+  examId: string | null;
+  title: string;
+  subjectId: string | null;
+  subjectName: string;
+  topicNames: string[];
+  difficulty: QuestionDifficulty | 'all';
+  totalQuestions: number;
+  correctCount: number;
+  wrongCount: number;
+  unansweredCount: number;
+  score: number;
+  percentage: number;
+  durationSeconds: number;
+  allowedMinutes: number;
+  startedAt: string;
+  submittedAt: string;
+}
+
 export interface NoteTopic {
   id: string;
   label: string;
