@@ -4,6 +4,7 @@ import type {
   NoteAttachment,
   SupportedAttachmentMime,
 } from '../types/career';
+import type { Database } from '../types/supabase';
 
 export const NOTE_ATTACHMENTS_BUCKET = 'note-attachments';
 export const MAX_ATTACHMENT_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
@@ -43,6 +44,9 @@ export interface AttachmentResult<T> {
 }
 
 const SELECT_COLUMNS =
+  'id, user_id, note_id, subject_id, topic_id, topic_label, file_name, storage_path, file_type, file_size, page_count, created_at, updated_at';
+
+const LEGACY_SELECT_COLUMNS =
   'id, user_id, note_id, topic_id, topic_label, file_name, storage_path, file_type, file_size, created_at, updated_at';
 
 function getSupabasePublicEndpoint(): { url: string; anonKey: string } {
@@ -238,11 +242,17 @@ function normalizeRow(row: Record<string, unknown>): NoteAttachment {
   const fileType = (SUPPORTED_ATTACHMENT_MIMES as readonly string[]).includes(rawMime)
     ? (rawMime as SupportedAttachmentMime)
     : 'application/pdf';
+  const rawPageCount = row.page_count;
+  const parsedPageCount =
+    typeof rawPageCount === 'number' && Number.isFinite(rawPageCount) && rawPageCount > 0
+      ? Math.round(rawPageCount)
+      : null;
 
   return {
     id: String(row.id ?? ''),
     userId: String(row.user_id ?? ''),
     noteId: String(row.note_id ?? ''),
+    subjectId: typeof row.subject_id === 'string' && row.subject_id.trim() ? row.subject_id.trim() : null,
     topicId: typeof row.topic_id === 'string' && row.topic_id.trim() ? row.topic_id.trim() : 'general',
     topicLabel:
       typeof row.topic_label === 'string' && row.topic_label.trim()
@@ -252,9 +262,20 @@ function normalizeRow(row: Record<string, unknown>): NoteAttachment {
     storagePath: typeof row.storage_path === 'string' ? row.storage_path : '',
     fileType,
     fileSize: Math.max(0, Number(row.file_size) || 0),
+    pageCount: parsedPageCount,
     createdAt: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
     updatedAt: typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
   };
+}
+
+function isMissingOptionalAttachmentColumns(error: unknown): boolean {
+  const err = error as { code?: string; message?: string } | null;
+  if (!err) return false;
+  const msg = (err.message ?? '').toLowerCase();
+  return (
+    (err.code === '42703' || err.code === 'PGRST204') &&
+    (msg.includes('subject_id') || msg.includes('page_count'))
+  );
 }
 
 function mapAttachmentError(
@@ -370,7 +391,21 @@ export async function fetchUserNoteAttachments(
       query = query.eq('note_id', noteId);
     }
 
-    const { data, error } = await query;
+    let { data, error } = await query;
+    if (error && isMissingOptionalAttachmentColumns(error)) {
+      let legacyQuery = client
+        .from('note_attachments')
+        .select(LEGACY_SELECT_COLUMNS)
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+      if (noteId) {
+        legacyQuery = legacyQuery.eq('note_id', noteId);
+      }
+      const retry = await legacyQuery;
+      data = retry.data as typeof data;
+      error = retry.error;
+    }
+
     if (error) {
       const mapped = mapAttachmentError(error, language);
       return { data: null, error: mapped.message, missingSetup: mapped.missingSetup };
@@ -391,9 +426,12 @@ export interface UploadNoteAttachmentParams {
   userId: string;
   accessToken: string;
   noteId: string;
+  subjectId?: string | null;
   topicId: string;
   topicLabel: string;
   file: File;
+  customFileName?: string;
+  pageCount?: number | null;
   language: Language;
   onProgress?: (percent: number) => void;
   onRegisterCancel?: (cancelFn: () => void) => void;
@@ -410,9 +448,12 @@ export async function uploadNoteAttachment({
   userId,
   accessToken,
   noteId,
+  subjectId = null,
   topicId,
   topicLabel,
   file,
+  customFileName,
+  pageCount = null,
   language,
   onProgress,
   onRegisterCancel,
@@ -508,20 +549,37 @@ export async function uploadNoteAttachment({
   // Step 2: Persist metadata record in PostgreSQL. Clean up Storage object on failure.
   try {
     const client = requireSupabaseClient(language);
-    const { data, error } = await client
+    const resolvedName = (customFileName ?? file.name).trim() || file.name.trim() || 'attachment';
+    const baseInsert = {
+      user_id: userId,
+      note_id: noteId,
+      topic_id: topicId,
+      topic_label: topicLabel.trim() || 'সাধারণ',
+      file_name: resolvedName,
+      storage_path: storagePath,
+      file_type: validation.mime,
+      file_size: file.size,
+    };
+
+    let { data, error } = await client
       .from('note_attachments')
       .insert({
-        user_id: userId,
-        note_id: noteId,
-        topic_id: topicId,
-        topic_label: topicLabel.trim() || 'সাধারণ',
-        file_name: file.name.trim() || 'attachment',
-        storage_path: storagePath,
-        file_type: validation.mime,
-        file_size: file.size,
+        ...baseInsert,
+        subject_id: subjectId || null,
+        page_count: pageCount && pageCount > 0 ? Math.round(pageCount) : null,
       })
       .select(SELECT_COLUMNS)
       .single();
+
+    if (error && isMissingOptionalAttachmentColumns(error)) {
+      const retry = await client
+        .from('note_attachments')
+        .insert(baseInsert)
+        .select(LEGACY_SELECT_COLUMNS)
+        .single();
+      data = retry.data as typeof data;
+      error = retry.error;
+    }
 
     if (error) {
       await client.storage.from(NOTE_ATTACHMENTS_BUCKET).remove([storagePath]).catch(() => {});
@@ -543,6 +601,113 @@ export async function uploadNoteAttachment({
     }
     const mapped = mapAttachmentError(err, language);
     return { data: null, error: mapped.message, missingSetup: mapped.missingSetup };
+  }
+}
+
+export async function renameNoteAttachment(
+  userId: string,
+  attachmentId: string,
+  fileName: string,
+  language: Language,
+): Promise<AttachmentResult<NoteAttachment>> {
+  try {
+    const client = requireSupabaseClient(language);
+    const cleaned = fileName.trim();
+    if (!cleaned) {
+      return {
+        data: null,
+        error: language === 'bn' ? 'ফাইলের নাম খালি রাখা যাবে না।' : 'File name cannot be empty.',
+      };
+    }
+
+    let { data, error } = await client
+      .from('note_attachments')
+      .update({ file_name: cleaned })
+      .eq('id', attachmentId)
+      .eq('user_id', userId)
+      .select(SELECT_COLUMNS)
+      .single();
+
+    if (error && isMissingOptionalAttachmentColumns(error)) {
+      const retry = await client
+        .from('note_attachments')
+        .update({ file_name: cleaned })
+        .eq('id', attachmentId)
+        .eq('user_id', userId)
+        .select(LEGACY_SELECT_COLUMNS)
+        .single();
+      data = retry.data as typeof data;
+      error = retry.error;
+    }
+
+    if (error || !data) {
+      const mapped = mapAttachmentError(error ?? new Error('Rename failed'), language);
+      return { data: null, error: mapped.message, missingSetup: mapped.missingSetup };
+    }
+
+    return {
+      data: normalizeRow(data as unknown as Record<string, unknown>),
+      error: null,
+    };
+  } catch (err) {
+    const mapped = mapAttachmentError(err, language);
+    return { data: null, error: mapped.message, missingSetup: mapped.missingSetup };
+  }
+}
+
+export async function syncAttachmentsForNote(
+  userId: string,
+  noteId: string,
+  patch: { subjectId?: string | null; topicId?: string; topicLabel?: string },
+  language: Language,
+): Promise<void> {
+  try {
+    const client = requireSupabaseClient(language);
+    const updatePayload: Database['public']['Tables']['note_attachments']['Update'] = {};
+    if (patch.subjectId !== undefined) updatePayload.subject_id = patch.subjectId || null;
+    if (patch.topicId !== undefined) updatePayload.topic_id = patch.topicId || 'general';
+    if (patch.topicLabel !== undefined) updatePayload.topic_label = patch.topicLabel || 'সাধারণ';
+    if (Object.keys(updatePayload).length === 0) return;
+
+    const { error } = await client
+      .from('note_attachments')
+      .update(updatePayload)
+      .eq('user_id', userId)
+      .eq('note_id', noteId);
+
+    if (error && isMissingOptionalAttachmentColumns(error) && 'subject_id' in updatePayload) {
+      const fallback: Database['public']['Tables']['note_attachments']['Update'] = {
+        ...updatePayload,
+      };
+      delete fallback.subject_id;
+      if (Object.keys(fallback).length > 0) {
+        await client
+          .from('note_attachments')
+          .update(fallback)
+          .eq('user_id', userId)
+          .eq('note_id', noteId);
+      }
+    }
+  } catch {
+    // Non-blocking sync
+  }
+}
+
+export async function syncAttachmentsForTopicRename(
+  userId: string,
+  topicId: string,
+  topicLabel: string,
+  language: Language,
+): Promise<void> {
+  try {
+    const client = requireSupabaseClient(language);
+    await client
+      .from('note_attachments')
+      .update({ topic_label: topicLabel.trim() || 'সাধারণ' })
+      .eq('user_id', userId)
+      .eq('topic_id', topicId);
+  } catch {
+    // Non-blocking sync
   }
 }
 

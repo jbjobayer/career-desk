@@ -1,34 +1,44 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
-  Check,
+  Calendar,
+  Download,
   Edit3,
-  FolderPlus,
+  Eye,
+  FileText,
+  FolderCog,
+  Image as ImageIcon,
   Loader2,
   Paperclip,
   Plus,
   RefreshCw,
-  Save,
   Search,
   Star,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useNotes } from '../../context/NotesContext';
-import type { NoteItem, NoteSubjectItem, NoteTopic, NoteTopicItem } from '../../types/career';
+import type { NoteAttachment, NoteItem, NoteType } from '../../types/career';
 import { formatDateBD, localizeDigits } from '../../utils/formatters';
-import { htmlToPlainText, plainTextToRichHtml } from '../../utils/richText';
+import { htmlToPlainText } from '../../utils/richText';
+import {
+  createAttachmentSignedUrl,
+  downloadNoteAttachment,
+  formatFileSize,
+} from '../../services/noteAttachmentsService';
 import { SectionHeader } from '../ui/SectionHeader';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
-import { Field, Input, Select } from '../ui/Input';
+import { Input, Select } from '../ui/Input';
 import { Modal } from '../ui/Modal';
 import { EmptyState } from '../ui/EmptyState';
-import { RichTextEditor } from '../notes/RichTextEditor';
-import { TopicAttachmentsSection } from '../notes/TopicAttachmentsSection';
-
-type SaveStatus = 'idle' | 'unsaved' | 'saving' | 'saved' | 'error';
+import { AddNoteModal } from '../notes/AddNoteModal';
+import { NoteDetailModal } from '../notes/NoteDetailModal';
+import { SubjectTopicManagerModal } from '../notes/SubjectTopicManagerModal';
+import { PdfViewerModal } from '../notes/PdfViewerModal';
+import { ImageViewerModal } from '../notes/ImageViewerModal';
 
 export function NotesModule() {
   const { t, language } = useApp();
@@ -37,61 +47,42 @@ export function NotesModule() {
     subjects,
     topics,
     notes,
+    attachments,
     attachmentCounts,
+    imageThumbUrls,
     isLoading,
     error,
     refreshNotes,
-    addSubject,
-    renameSubject,
-    removeSubject,
-    addTopic,
-    renameTopic,
-    removeTopic,
-    addNote,
     saveNote,
     removeNote,
-    setAttachmentCount,
+    setAttachmentThumbUrl,
   } = useNotes();
 
-  // Filter & Sort state
+  // Filters & sorting
   const [query, setQuery] = useState('');
   const [filterSubjectId, setFilterSubjectId] = useState<string>('all');
   const [filterTopicId, setFilterTopicId] = useState<string>('all');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  // Local editor draft state for smooth auto-save + manual save
-  const [draftTitle, setDraftTitle] = useState('');
-  const [draftHtml, setDraftHtml] = useState('');
-  const [draftSubjectId, setDraftSubjectId] = useState<string>('');
-  const [draftTopicId, setDraftTopicId] = useState<string>('');
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [isCreatingNote, setIsCreatingNote] = useState(false);
+  // Modals state
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [managerModalOpen, setManagerModalOpen] = useState(false);
+  const [detailState, setDetailState] = useState<{
+    noteId: string;
+    mode: 'read' | 'edit';
+  } | null>(null);
 
-  const loadedNoteIdRef = useRef<string | null>(null);
-  const dirtyRef = useRef(false);
-  const autoSaveTimerRef = useRef<number | null>(null);
+  // Fullscreen File Viewers
+  const [viewerAttachment, setViewerAttachment] = useState<NoteAttachment | null>(null);
+  const [viewerUrl, setViewerUrl] = useState<string | null>(null);
+  const [openingNoteId, setOpeningNoteId] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  // Subject / Topic management modals
-  const [subjectModalOpen, setSubjectModalOpen] = useState(false);
-  const [editingSubject, setEditingSubject] = useState<NoteSubjectItem | null>(null);
-  const [subjectNameInput, setSubjectNameInput] = useState('');
-
-  const [topicModalOpen, setTopicModalOpen] = useState(false);
-  const [editingTopic, setEditingTopic] = useState<NoteTopicItem | null>(null);
-  const [topicSubjectInput, setTopicSubjectInput] = useState('');
-  const [topicNameInput, setTopicNameInput] = useState('');
-
-  const [deleteTarget, setDeleteTarget] = useState<
-    | { type: 'note'; id: string; label: string }
-    | { type: 'subject'; id: string; label: string }
-    | { type: 'topic'; id: string; label: string }
-    | null
-  >(null);
-  const [modalBusy, setModalBusy] = useState(false);
-  const [modalError, setModalError] = useState<string | null>(null);
+  // Delete confirmation
+  const [deleteTarget, setDeleteTarget] = useState<NoteItem | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const subjectNameMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -105,10 +96,31 @@ export function NotesModule() {
     return map;
   }, [topics]);
 
+  const attachmentsByNoteId = useMemo(() => {
+    const map = new Map<string, NoteAttachment[]>();
+    for (const att of attachments) {
+      const list = map.get(att.noteId);
+      if (list) {
+        list.push(att);
+      } else {
+        map.set(att.noteId, [att]);
+      }
+    }
+    return map;
+  }, [attachments]);
+
   const filterTopics = useMemo(() => {
     if (filterSubjectId === 'all') return topics;
     return topics.filter((tp) => tp.subjectId === filterSubjectId);
   }, [topics, filterSubjectId]);
+
+  const resolveNoteType = (note: NoteItem, noteAtts: NoteAttachment[]): NoteType => {
+    if (note.noteType === 'pdf' || note.noteType === 'image') return note.noteType;
+    const primary = noteAtts[0];
+    if (primary?.fileType === 'application/pdf') return 'pdf';
+    if (primary?.fileType.startsWith('image/')) return 'image';
+    return 'text';
+  };
 
   const filteredNotes = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -120,7 +132,10 @@ export function NotesModule() {
 
       const subName = note.subjectId ? subjectNameMap.get(note.subjectId) ?? '' : '';
       const topName = note.topicId ? topicNameMap.get(note.topicId) ?? '' : '';
-      const hay = `${note.title} ${note.content} ${note.category} ${subName} ${topName}`.toLowerCase();
+      const noteAtts = attachmentsByNoteId.get(note.id) ?? [];
+      const fileNames = noteAtts.map((a) => a.fileName).join(' ');
+      const hay =
+        `${note.title} ${note.content} ${note.category} ${subName} ${topName} ${fileNames}`.toLowerCase();
       return hay.includes(q);
     });
 
@@ -129,8 +144,8 @@ export function NotesModule() {
       const bFav = Boolean(b.isFavorite || b.pinned);
       if (aFav !== bFav) return aFav ? -1 : 1;
       return sortOrder === 'newest'
-        ? b.updatedAt.localeCompare(a.updatedAt)
-        : a.updatedAt.localeCompare(b.updatedAt);
+        ? b.createdAt.localeCompare(a.createdAt)
+        : a.createdAt.localeCompare(b.createdAt);
     });
   }, [
     notes,
@@ -141,305 +156,88 @@ export function NotesModule() {
     sortOrder,
     subjectNameMap,
     topicNameMap,
+    attachmentsByNoteId,
   ]);
 
-  const activeNote: NoteItem | null = useMemo(
-    () => notes.find((n) => n.id === selectedId) ?? filteredNotes[0] ?? null,
-    [notes, selectedId, filteredNotes],
+  const activeDetailNote = useMemo(
+    () => (detailState ? notes.find((n) => n.id === detailState.noteId) ?? null : null),
+    [detailState, notes],
   );
 
-  // Sync draft state when selecting a different note
-  useEffect(() => {
-    if (!activeNote) {
-      loadedNoteIdRef.current = null;
-      dirtyRef.current = false;
-      setDraftTitle('');
-      setDraftHtml('');
-      setDraftSubjectId('');
-      setDraftTopicId('');
-      setSaveStatus('idle');
-      setSaveError(null);
+  const activeDetailPrimaryAttachment = useMemo(() => {
+    if (!activeDetailNote) return null;
+    const list = attachmentsByNoteId.get(activeDetailNote.id) ?? [];
+    return list[0] ?? null;
+  }, [activeDetailNote, attachmentsByNoteId]);
+
+  const handleOpenAttachmentViewer = async (attachment: NoteAttachment, sourceNoteId?: string) => {
+    setActionError(null);
+    setOpeningNoteId(sourceNoteId ?? attachment.noteId);
+    const res = await createAttachmentSignedUrl(attachment.storagePath, language);
+    setOpeningNoteId(null);
+
+    if (res.error || !res.data) {
+      setActionError(
+        res.error ?? (isBn ? 'ফাইলটি খোলা যায়নি।' : 'Could not open this file.'),
+      );
       return;
     }
 
-    if (loadedNoteIdRef.current === activeNote.id) return;
-    loadedNoteIdRef.current = activeNote.id;
-    dirtyRef.current = false;
-    setDraftTitle(activeNote.title);
-    setDraftHtml(activeNote.contentHtml ?? plainTextToRichHtml(activeNote.content));
-    setDraftSubjectId(activeNote.subjectId ?? '');
-    setDraftTopicId(activeNote.topicId ?? '');
-    setSaveStatus('idle');
-    setSaveError(null);
-  }, [activeNote]);
-
-  const editorTopics = useMemo(() => {
-    if (!draftSubjectId) return [];
-    return topics.filter((tp) => tp.subjectId === draftSubjectId);
-  }, [topics, draftSubjectId]);
-
-  const commitSave = useCallback(
-    async (
-      noteId: string,
-      payload: {
-        title: string;
-        contentHtml: string;
-        subjectId: string | null;
-        topicId: string | null;
-      },
-    ) => {
-      setSaveStatus('saving');
-      setSaveError(null);
-      const subName = payload.subjectId ? subjectNameMap.get(payload.subjectId) ?? '' : '';
-      const topName = payload.topicId ? topicNameMap.get(payload.topicId) ?? '' : '';
-      const categoryLabel =
-        subName && topName
-          ? `${subName} · ${topName}`
-          : subName || (isBn ? 'সাধারণ' : 'General');
-
-      try {
-        await saveNote(noteId, {
-          title: payload.title,
-          contentHtml: payload.contentHtml,
-          subjectId: payload.subjectId,
-          topicId: payload.topicId,
-          category: categoryLabel,
-        });
-        dirtyRef.current = false;
-        setSaveStatus('saved');
-      } catch (err) {
-        setSaveStatus('error');
-        setSaveError(
-          err instanceof Error
-            ? err.message
-            : isBn
-            ? 'নোট সংরক্ষণ করা যায়নি।'
-            : 'Failed to save note.',
-        );
-      }
-    },
-    [saveNote, subjectNameMap, topicNameMap, isBn],
-  );
-
-  // Auto-save debounce (900ms after editing stops)
-  useEffect(() => {
-    if (!activeNote || !dirtyRef.current) return;
-
-    if (autoSaveTimerRef.current) {
-      window.clearTimeout(autoSaveTimerRef.current);
+    if (attachment.fileType.startsWith('image/')) {
+      setAttachmentThumbUrl(attachment.storagePath, res.data);
     }
-
-    const targetNoteId = activeNote.id;
-    const payload = {
-      title: draftTitle,
-      contentHtml: draftHtml,
-      subjectId: draftSubjectId || null,
-      topicId: draftTopicId || null,
-    };
-
-    autoSaveTimerRef.current = window.setTimeout(() => {
-      void commitSave(targetNoteId, payload);
-    }, 900);
-
-    return () => {
-      if (autoSaveTimerRef.current) {
-        window.clearTimeout(autoSaveTimerRef.current);
-      }
-    };
-  }, [activeNote, draftTitle, draftHtml, draftSubjectId, draftTopicId, commitSave]);
-
-  const handleManualSave = () => {
-    if (!activeNote) return;
-    if (autoSaveTimerRef.current) {
-      window.clearTimeout(autoSaveTimerRef.current);
-    }
-    void commitSave(activeNote.id, {
-      title: draftTitle,
-      contentHtml: draftHtml,
-      subjectId: draftSubjectId || null,
-      topicId: draftTopicId || null,
-    });
+    setViewerAttachment(attachment);
+    setViewerUrl(res.data);
   };
 
-  const handleCreateNote = async () => {
-    if (isCreatingNote) return;
-    setIsCreatingNote(true);
-    setSaveError(null);
-    const subId = filterSubjectId !== 'all' ? filterSubjectId : subjects[0]?.id ?? null;
-    const topId =
-      filterTopicId !== 'all'
-        ? filterTopicId
-        : subId
-        ? topics.find((tp) => tp.subjectId === subId)?.id ?? null
-        : null;
-    const subName = subId ? subjectNameMap.get(subId) ?? '' : '';
-    const topName = topId ? topicNameMap.get(topId) ?? '' : '';
+  const handleOpenCard = (note: NoteItem, primaryAtt: NoteAttachment | null, resolvedType: NoteType) => {
+    if ((resolvedType === 'pdf' || resolvedType === 'image') && primaryAtt) {
+      void handleOpenAttachmentViewer(primaryAtt, note.id);
+      return;
+    }
+    setDetailState({ noteId: note.id, mode: 'read' });
+  };
 
-    try {
-      const created = await addNote({
-        subjectId: subId,
-        topicId: topId,
-        title: t.notesModule.untitled,
-        category:
-          subName && topName
-            ? `${subName} · ${topName}`
-            : subName || (isBn ? 'সাধারণ' : 'General'),
-        contentHtml: '',
-        isFavorite: false,
-        topics: [],
-      });
-      loadedNoteIdRef.current = null;
-      setSelectedId(created.id);
-    } catch (err) {
-      setSaveError(
-        err instanceof Error
-          ? err.message
-          : isBn
-          ? 'নতুন নোট তৈরি করা যায়নি।'
-          : 'Could not create note.',
-      );
-    } finally {
-      setIsCreatingNote(false);
+  const handleDownloadAttachment = async (attachment: NoteAttachment) => {
+    setActionError(null);
+    setDownloadingId(attachment.id);
+    const res = await downloadNoteAttachment(attachment, language);
+    setDownloadingId(null);
+    if (res.error) {
+      setActionError(res.error);
     }
   };
 
   const handleToggleFavorite = async (note: NoteItem) => {
-    const nextFav = !(note.isFavorite || note.pinned);
+    setActionError(null);
     try {
-      await saveNote(note.id, { isFavorite: nextFav });
+      await saveNote(note.id, { isFavorite: !(note.isFavorite || note.pinned) });
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Failed to update favourite.');
+      setActionError(err instanceof Error ? err.message : 'Failed to update favourite.');
     }
   };
 
-  const handleUpdateAttachmentTopics = useCallback(
-    (noteId: string, updatedTopics: NoteTopic[]) => {
-      void saveNote(noteId, { topics: updatedTopics });
-    },
-    [saveNote],
-  );
-
-  // Subject & Topic Modal Handlers
-  const openSubjectModal = (subject?: NoteSubjectItem) => {
-    setModalError(null);
-    if (subject) {
-      setEditingSubject(subject);
-      setSubjectNameInput(subject.name);
-    } else {
-      setEditingSubject(null);
-      setSubjectNameInput('');
-    }
-    setSubjectModalOpen(true);
-  };
-
-  const handleSaveSubjectModal = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!subjectNameInput.trim()) return;
-    setModalBusy(true);
-    setModalError(null);
+  const handleConfirmDeleteNote = async () => {
+    if (!deleteTarget || deleteBusy) return;
+    setDeleteBusy(true);
+    setActionError(null);
     try {
-      if (editingSubject) {
-        await renameSubject(editingSubject.id, subjectNameInput);
-      } else {
-        const created = await addSubject(subjectNameInput);
-        setFilterSubjectId(created.id);
-        setFilterTopicId('all');
-        if (activeNote) {
-          setDraftSubjectId(created.id);
-          setDraftTopicId('');
-          dirtyRef.current = true;
-          setSaveStatus('unsaved');
-        }
+      const targetId = deleteTarget.id;
+      await removeNote(targetId);
+      if (detailState?.noteId === targetId) {
+        setDetailState(null);
       }
-      setSubjectModalOpen(false);
-    } catch (err) {
-      setModalError(err instanceof Error ? err.message : 'Failed to save subject.');
-    } finally {
-      setModalBusy(false);
-    }
-  };
-
-  const openTopicModal = (topic?: NoteTopicItem) => {
-    setModalError(null);
-    if (topic) {
-      setEditingTopic(topic);
-      setTopicSubjectInput(topic.subjectId);
-      setTopicNameInput(topic.name);
-    } else {
-      setEditingTopic(null);
-      setTopicSubjectInput(
-        draftSubjectId ||
-          (filterSubjectId !== 'all' ? filterSubjectId : subjects[0]?.id ?? ''),
-      );
-      setTopicNameInput('');
-    }
-    setTopicModalOpen(true);
-  };
-
-  const handleSaveTopicModal = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!topicNameInput.trim() || !topicSubjectInput) return;
-    setModalBusy(true);
-    setModalError(null);
-    try {
-      if (editingTopic) {
-        await renameTopic(editingTopic.id, topicNameInput);
-      } else {
-        const created = await addTopic(topicSubjectInput, topicNameInput);
-        if (activeNote && draftSubjectId === created.subjectId) {
-          setDraftTopicId(created.id);
-          dirtyRef.current = true;
-          setSaveStatus('unsaved');
-        }
-      }
-      setTopicModalOpen(false);
-    } catch (err) {
-      setModalError(err instanceof Error ? err.message : 'Failed to save topic.');
-    } finally {
-      setModalBusy(false);
-    }
-  };
-
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget) return;
-    setModalBusy(true);
-    setModalError(null);
-    try {
-      if (deleteTarget.type === 'note') {
-        await removeNote(deleteTarget.id);
-        if (selectedId === deleteTarget.id) {
-          loadedNoteIdRef.current = null;
-          setSelectedId(null);
-        }
-      } else if (deleteTarget.type === 'subject') {
-        await removeSubject(deleteTarget.id);
-        if (filterSubjectId === deleteTarget.id) {
-          setFilterSubjectId('all');
-          setFilterTopicId('all');
-        }
-        if (draftSubjectId === deleteTarget.id) {
-          setDraftSubjectId('');
-          setDraftTopicId('');
-        }
-      } else {
-        await removeTopic(deleteTarget.id);
-        if (filterTopicId === deleteTarget.id) setFilterTopicId('all');
-        if (draftTopicId === deleteTarget.id) setDraftTopicId('');
+      if (viewerAttachment?.noteId === targetId) {
+        setViewerAttachment(null);
+        setViewerUrl(null);
       }
       setDeleteTarget(null);
     } catch (err) {
-      setModalError(err instanceof Error ? err.message : 'Delete failed.');
+      setActionError(err instanceof Error ? err.message : 'Failed to delete note.');
     } finally {
-      setModalBusy(false);
+      setDeleteBusy(false);
     }
   };
-
-  const assignedTopicForAttachments = useMemo(() => {
-    if (!activeNote?.topicId) return null;
-    const label = topicNameMap.get(activeNote.topicId);
-    if (!label) return null;
-    return { id: activeNote.topicId, label };
-  }, [activeNote?.topicId, topicNameMap]);
 
   return (
     <div className="space-y-5 min-w-0">
@@ -452,44 +250,31 @@ export function NotesModule() {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => openSubjectModal()}
+              onClick={() => setManagerModalOpen(true)}
               disabled={isLoading || Boolean(error)}
             >
-              <BookOpen className="h-4 w-4" />
-              <span>{isBn ? 'নতুন বিষয়' : 'New Subject'}</span>
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => openTopicModal()}
-              disabled={isLoading || Boolean(error) || subjects.length === 0}
-            >
-              <FolderPlus className="h-4 w-4" />
-              <span>{isBn ? 'নতুন টপিক' : 'New Topic'}</span>
+              <FolderCog className="h-4 w-4" />
+              <span>{isBn ? 'বিষয় ও টপিক' : 'Subjects & Topics'}</span>
             </Button>
             <Button
               variant="primary"
-              onClick={() => void handleCreateNote()}
-              disabled={isLoading || Boolean(error) || isCreatingNote}
+              onClick={() => setAddModalOpen(true)}
+              disabled={isLoading || Boolean(error)}
             >
-              {isCreatingNote ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Plus className="h-4 w-4" />
-              )}
-              <span>{t.notesModule.newNote}</span>
+              <Plus className="h-4 w-4" />
+              <span>{isBn ? '+ নোট যুক্ত করুন' : '+ Add Note'}</span>
             </Button>
           </div>
         }
       />
 
       {isLoading ? (
-        <Card className="py-12 flex flex-col items-center justify-center gap-3 text-sm text-[#334155] dark:text-[#CBD5E1]">
-          <Loader2 className="h-5 w-5 animate-spin text-amber-600 dark:text-amber-400" />
+        <Card className="py-14 flex flex-col items-center justify-center gap-3 text-sm text-[#334155] dark:text-[#CBD5E1]">
+          <Loader2 className="h-6 w-6 animate-spin text-amber-600 dark:text-amber-400" />
           <span>
             {isBn
-              ? 'Supabase থেকে আপনার নোট, বিষয় ও টপিক লোড হচ্ছে…'
-              : 'Loading notes, subjects, and topics from Supabase…'}
+              ? 'Supabase থেকে আপনার নোট, বিষয় ও ফাইল লোড হচ্ছে…'
+              : 'Loading notes, subjects, and files from Supabase…'}
           </span>
         </Card>
       ) : error ? (
@@ -511,46 +296,37 @@ export function NotesModule() {
           </div>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          {/* Left column: Search, Subject/Topic Filter, Sort & Note list */}
-          <Card padded={false} className="lg:col-span-4 flex flex-col overflow-hidden min-w-0">
-            <div className="p-3 border-b border-[#DDE4F0] dark:border-[#273651] space-y-2.5">
-              <div className="relative">
-                <Search className="h-4 w-4 text-[#475569] dark:text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <Input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={t.common.search}
-                  className="pl-9 h-10 min-h-[40px]"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
+        <>
+          {/* Top Filter Bar: Subject Dropdown, Topic Dropdown, Search, Favourites, Date Sort */}
+          <Card className="p-4 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
+              <div className="lg:col-span-3">
                 <Select
                   value={filterSubjectId}
                   onChange={(e) => {
                     setFilterSubjectId(e.target.value);
                     setFilterTopicId('all');
                   }}
-                  aria-label={isBn ? 'বিষয় ফিল্টার' : 'Filter by subject'}
-                  className="h-9 min-h-[36px] text-xs px-2.5"
+                  aria-label={isBn ? 'বিষয় নির্বাচন' : 'Select Subject'}
+                  className="h-10 min-h-[40px] text-[13.5px]"
                 >
-                  <option value="all">{isBn ? 'সব বিষয়' : 'All Subjects'}</option>
+                  <option value="all">{isBn ? 'সব বিষয় (All Subjects)' : 'All Subjects'}</option>
                   {subjects.map((sub) => (
                     <option key={sub.id} value={sub.id}>
                       {sub.name}
                     </option>
                   ))}
                 </Select>
+              </div>
 
+              <div className="lg:col-span-3">
                 <Select
                   value={filterTopicId}
                   onChange={(e) => setFilterTopicId(e.target.value)}
-                  aria-label={isBn ? 'টপিক ফিল্টার' : 'Filter by topic'}
-                  className="h-9 min-h-[36px] text-xs px-2.5"
+                  aria-label={isBn ? 'টপিক নির্বাচন' : 'Select Topic'}
+                  className="h-10 min-h-[40px] text-[13.5px]"
                 >
-                  <option value="all">{isBn ? 'সব টপিক' : 'All Topics'}</option>
+                  <option value="all">{isBn ? 'সব টপিক (All Topics)' : 'All Topics'}</option>
                   {filterTopics.map((tp) => (
                     <option key={tp.id} value={tp.id}>
                       {tp.name}
@@ -559,516 +335,418 @@ export function NotesModule() {
                 </Select>
               </div>
 
-              <div className="flex items-center justify-between gap-2">
+              <div className="lg:col-span-4 relative">
+                <Search className="h-4 w-4 text-[#475569] dark:text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={
+                    isBn
+                      ? 'নোট বা ফাইলের নাম দিয়ে খুঁজুন…'
+                      : 'Search notes or file names…'
+                  }
+                  className="pl-9 h-10 min-h-[40px] text-[13.5px]"
+                />
+              </div>
+
+              <div className="lg:col-span-2 flex items-center justify-between sm:justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setOnlyFavorites((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                  title={isBn ? 'শুধু প্রিয় নোট' : 'Only Favourites'}
+                  className={`h-10 px-3 rounded-xl border inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-colors shrink-0 ${
                     onlyFavorites
                       ? 'border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200'
-                      : 'border-[#DDE4F0] dark:border-[#273651] text-[#334155] dark:text-[#CBD5E1]'
+                      : 'border-[#CBD5E1] dark:border-[#334666] text-[#334155] dark:text-[#CBD5E1]'
                   }`}
                 >
                   <Star className={`h-3.5 w-3.5 ${onlyFavorites ? 'fill-amber-500 text-amber-500' : ''}`} />
-                  <span>{isBn ? 'প্রিয় নোট' : 'Favourites'}</span>
+                  <span className="hidden xl:inline">{isBn ? 'প্রিয়' : 'Starred'}</span>
                 </button>
 
                 <Select
                   value={sortOrder}
                   onChange={(e) => setSortOrder(e.target.value as 'newest' | 'oldest')}
                   aria-label={isBn ? 'তারিখ অনুযায়ী সাজান' : 'Sort by date'}
-                  className="h-8 min-h-[32px] w-auto text-xs px-2"
+                  className="h-10 min-h-[40px] text-xs px-2.5"
                 >
-                  <option value="newest">{isBn ? 'নতুন আগে' : 'Newest First'}</option>
-                  <option value="oldest">{isBn ? 'পুরনো আগে' : 'Oldest First'}</option>
+                  <option value="newest">{isBn ? 'নতুন আগে' : 'Newest'}</option>
+                  <option value="oldest">{isBn ? 'পুরনো আগে' : 'Oldest'}</option>
                 </Select>
               </div>
-
-              {/* Manage active subject / topic quick edit-delete pills */}
-              {(filterSubjectId !== 'all' || filterTopicId !== 'all') && (
-                <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
-                  {filterSubjectId !== 'all' && (() => {
-                    const sub = subjects.find((s) => s.id === filterSubjectId);
-                    if (!sub) return null;
-                    return (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 font-medium">
-                        {sub.name}
-                        <button
-                          type="button"
-                          onClick={() => openSubjectModal(sub)}
-                          aria-label={`Edit ${sub.name}`}
-                          className="hover:text-blue-900 cursor-pointer"
-                        >
-                          <Edit3 className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDeleteTarget({ type: 'subject', id: sub.id, label: sub.name })
-                          }
-                          aria-label={`Delete ${sub.name}`}
-                          className="hover:text-rose-600 cursor-pointer"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </span>
-                    );
-                  })()}
-                  {filterTopicId !== 'all' && (() => {
-                    const tp = topics.find((item) => item.id === filterTopicId);
-                    if (!tp) return null;
-                    return (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 font-medium">
-                        {tp.name}
-                        <button
-                          type="button"
-                          onClick={() => openTopicModal(tp)}
-                          aria-label={`Edit ${tp.name}`}
-                          className="hover:text-amber-950 cursor-pointer"
-                        >
-                          <Edit3 className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDeleteTarget({ type: 'topic', id: tp.id, label: tp.name })
-                          }
-                          aria-label={`Delete ${tp.name}`}
-                          className="hover:text-rose-600 cursor-pointer"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </span>
-                    );
-                  })()}
-                </div>
-              )}
             </div>
 
-            <div className="divide-y divide-[#DDE4F0] dark:divide-[#273651] max-h-[560px] overflow-y-auto flex-1">
-              {filteredNotes.length === 0 ? (
-                <div className="p-6 text-center text-[14px] text-[#334155] dark:text-[#CBD5E1] space-y-2">
-                  <p>
-                    {notes.length === 0
-                      ? isBn
-                        ? 'আপনার কোনো নোট এখনো সংরক্ষিত নেই।'
-                        : 'You do not have any notes yet.'
-                      : t.common.noResults}
-                  </p>
-                  {notes.length === 0 && (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => void handleCreateNote()}
-                    >
-                      <Plus className="h-4 w-4" />
-                      <span>{t.notesModule.newNote}</span>
-                    </Button>
-                  )}
-                </div>
-              ) : (
-                filteredNotes.map((note) => {
-                  const isSelected = activeNote?.id === note.id;
-                  const count = attachmentCounts[note.id] ?? 0;
-                  const isFav = Boolean(note.isFavorite || note.pinned);
-                  const subLabel = note.subjectId ? subjectNameMap.get(note.subjectId) : '';
-                  const topLabel = note.topicId ? topicNameMap.get(note.topicId) : '';
-                  const snippet =
-                    note.content ||
-                    htmlToPlainText(note.contentHtml ?? '') ||
-                    '—';
+            {/* Active filter status summary */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#475569] dark:text-[#94A3B8]">
+              <span>
+                {isBn
+                  ? `মোট ${localizeDigits(filteredNotes.length, language)}টি নোট প্রদর্শিত হচ্ছে`
+                  : `Showing ${filteredNotes.length} note${filteredNotes.length === 1 ? '' : 's'}`}
+              </span>
 
-                  return (
-                    <button
-                      key={note.id}
-                      type="button"
-                      onClick={() => {
-                        if (activeNote && activeNote.id !== note.id && dirtyRef.current) {
-                          if (autoSaveTimerRef.current) {
-                            window.clearTimeout(autoSaveTimerRef.current);
-                          }
-                          void commitSave(activeNote.id, {
-                            title: draftTitle,
-                            contentHtml: draftHtml,
-                            subjectId: draftSubjectId || null,
-                            topicId: draftTopicId || null,
-                          });
-                        }
-                        loadedNoteIdRef.current = null;
-                        setSelectedId(note.id);
-                      }}
-                      className={`w-full text-left px-4 py-3.5 transition-colors duration-150 cursor-pointer ${
-                        isSelected
-                          ? 'bg-amber-50 dark:bg-amber-500/15'
-                          : 'hover:bg-[#F5F8FD] dark:hover:bg-[#19243A]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
+              {(filterSubjectId !== 'all' || filterTopicId !== 'all' || onlyFavorites || query.trim()) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterSubjectId('all');
+                    setFilterTopicId('all');
+                    setOnlyFavorites(false);
+                    setQuery('');
+                  }}
+                  className="inline-flex items-center gap-1 text-[#2563EB] dark:text-[#60A5FA] font-semibold hover:underline cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  <span>{isBn ? 'ফিল্টার রিসেট করুন' : 'Reset Filters'}</span>
+                </button>
+              )}
+            </div>
+          </Card>
+
+          {actionError && (
+            <div className="flex items-start justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-500/30 dark:bg-rose-950/35 px-4 py-3 text-[13px] text-rose-800 dark:text-rose-200">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{actionError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActionError(null)}
+                aria-label={isBn ? 'বন্ধ করুন' : 'Dismiss'}
+                className="p-0.5 hover:opacity-75 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
+          {/* Notes Card Grid */}
+          {filteredNotes.length === 0 ? (
+            <Card className="py-6">
+              <EmptyState
+                title={
+                  notes.length === 0
+                    ? isBn
+                      ? 'এখনো কোনো নোট যুক্ত করা হয়নি'
+                      : 'No notes added yet'
+                    : isBn
+                      ? 'এই ফিল্টার অনুযায়ী কোনো নোট পাওয়া যায়নি'
+                      : 'No notes match your filters'
+                }
+                description={
+                  notes.length === 0
+                    ? isBn
+                      ? 'উপরের "+ নোট যুক্ত করুন" বাটনে ক্লিক করে লেখা, ছবি অথবা PDF নোট সংরক্ষণ করুন।'
+                      : 'Click "+ Add Note" above to save rich-text notes, images, or PDF documents.'
+                    : isBn
+                      ? 'বিষয়, টপিক বা সার্চ শব্দ পরিবর্তন করে দেখুন।'
+                      : 'Try changing the subject, topic, or search query.'
+                }
+                actionLabel={isBn ? '+ নোট যুক্ত করুন' : '+ Add Note'}
+                onAction={() => setAddModalOpen(true)}
+              />
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {filteredNotes.map((note) => {
+                const noteAtts = attachmentsByNoteId.get(note.id) ?? [];
+                const primaryAtt = noteAtts[0] ?? null;
+                const resolvedType = resolveNoteType(note, noteAtts);
+                const subName = note.subjectId ? subjectNameMap.get(note.subjectId) : '';
+                const topName = note.topicId ? topicNameMap.get(note.topicId) : '';
+                const isFav = Boolean(note.isFavorite || note.pinned);
+                const totalFiles = attachmentCounts[note.id] ?? noteAtts.length;
+                const snippet =
+                  note.content || htmlToPlainText(note.contentHtml ?? '') || '';
+                const thumbUrl =
+                  resolvedType === 'image' && primaryAtt
+                    ? imageThumbUrls[primaryAtt.storagePath]
+                    : undefined;
+                const isOpening = openingNoteId === note.id;
+
+                const typeBadgeClass =
+                  resolvedType === 'pdf'
+                    ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30'
+                    : resolvedType === 'image'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
+                      : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30';
+
+                const typeLabel =
+                  resolvedType === 'pdf'
+                    ? 'PDF'
+                    : resolvedType === 'image'
+                      ? 'Image'
+                      : 'Text';
+
+                const cardTitle =
+                  note.title.trim() ||
+                  primaryAtt?.fileName ||
+                  t.notesModule.untitled;
+
+                return (
+                  <Card
+                    key={note.id}
+                    padded={false}
+                    className="flex flex-col overflow-hidden hover:border-[#93C5FD] dark:hover:border-[#3B527A] transition-all"
+                  >
+                    {/* Top strip: Type Badge + Extra files count + Favourite Star */}
+                    <div className="px-4 pt-3.5 pb-2 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
                         <span
-                          className={`text-[14.5px] font-semibold leading-[1.5] py-0.5 truncate ${
-                            isSelected
-                              ? 'text-amber-800 dark:text-amber-300'
-                              : 'text-[#0F172A] dark:text-[#F8FAFC]'
-                          }`}
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border text-[11px] font-bold tracking-wide ${typeBadgeClass}`}
                         >
-                          {note.title || t.notesModule.untitled}
-                        </span>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {count > 0 && (
-                            <span className="inline-flex items-center gap-0.5 text-[11px] font-mono text-[#475569] dark:text-[#94A3B8]">
-                              <Paperclip className="h-3 w-3" />
-                              {localizeDigits(count, language)}
-                            </span>
+                          {resolvedType === 'pdf' ? (
+                            <FileText className="h-3 w-3" />
+                          ) : resolvedType === 'image' ? (
+                            <ImageIcon className="h-3 w-3" />
+                          ) : (
+                            <BookOpen className="h-3 w-3" />
                           )}
-                          {isFav && (
-                            <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500 shrink-0" />
+                          <span>{typeLabel}</span>
+                        </span>
+
+                        {totalFiles > 1 && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#475569] dark:text-[#94A3B8]">
+                            <Paperclip className="h-3 w-3" />
+                            {localizeDigits(totalFiles, language)}
+                          </span>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleFavorite(note)}
+                        aria-label={isFav ? 'Unfavourite' : 'Favourite'}
+                        className="h-8 w-8 rounded-lg inline-flex items-center justify-center hover:bg-[#F1F5F9] dark:hover:bg-[#1B2740] transition-colors cursor-pointer"
+                      >
+                        <Star
+                          className={`h-4 w-4 ${
+                            isFav
+                              ? 'fill-amber-500 text-amber-500'
+                              : 'text-[#64748B] dark:text-[#94A3B8]'
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {/* Visual Preview Area */}
+                    <div
+                      onClick={() => handleOpenCard(note, primaryAtt, resolvedType)}
+                      className="px-4 pb-3 flex-1 space-y-2.5 cursor-pointer group"
+                    >
+                      {resolvedType === 'image' && primaryAtt ? (
+                        <div className="h-36 rounded-xl overflow-hidden bg-[#F1F5F9] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#273651] flex items-center justify-center">
+                          {thumbUrl ? (
+                            <img
+                              src={thumbUrl}
+                              alt={cardTitle}
+                              loading="lazy"
+                              className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200"
+                            />
+                          ) : (
+                            <ImageIcon className="h-8 w-8 text-emerald-500 opacity-70" />
                           )}
                         </div>
+                      ) : resolvedType === 'pdf' && primaryAtt ? (
+                        <div className="rounded-xl bg-[#FFF5F5] dark:bg-rose-950/20 border border-rose-200/80 dark:border-rose-500/25 p-3 flex items-center gap-3">
+                          <span className="h-11 w-11 rounded-xl bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex flex-col items-center justify-center shrink-0">
+                            <FileText className="h-5 w-5" />
+                            <span className="text-[8.5px] font-bold leading-none mt-0.5">PDF</span>
+                          </span>
+                          <div className="min-w-0 flex-1 text-xs">
+                            <div className="font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                              {primaryAtt.fileName}
+                            </div>
+                            <div className="mt-0.5 text-[#475569] dark:text-[#94A3B8] font-mono tabular-nums">
+                              {formatFileSize(primaryAtt.fileSize, language)}
+                              {primaryAtt.pageCount
+                                ? isBn
+                                  ? ` · ${localizeDigits(primaryAtt.pageCount, language)} পৃষ্ঠা`
+                                  : ` · ${primaryAtt.pageCount} pages`
+                                : ''}
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="rounded-xl bg-[#F8FAFE] dark:bg-[#0F172A]/60 border border-[#E2E8F0] dark:border-[#273651] p-3 min-h-[76px]">
+                          <p className="text-[13px] text-[#334155] dark:text-[#CBD5E1] line-clamp-3 leading-[1.65]">
+                            {snippet ||
+                              (isBn
+                                ? 'বিস্তারিত পড়তে Open / Read বাটনে ক্লিক করুন।'
+                                : 'Click Open / Read to view full note.')}
+                          </p>
+                        </div>
+                      )}
+
+                      <h3 className="text-[15.5px] font-bold text-[#0F172A] dark:text-[#F8FAFC] leading-[1.45] line-clamp-2 group-hover:text-[#2563EB] dark:group-hover:text-[#60A5FA] transition-colors">
+                        {cardTitle}
+                      </h3>
+
+                      {/* Subject · Topic · Date */}
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
+                        <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 font-medium truncate max-w-[160px]">
+                          {subName || (isBn ? 'সাধারণ' : 'General')}
+                        </span>
+                        {topName && (
+                          <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 font-medium truncate max-w-[160px]">
+                            {topName}
+                          </span>
+                        )}
                       </div>
-                      <p className="mt-1 text-[13px] text-[#334155] dark:text-[#CBD5E1] line-clamp-2 leading-[1.6]">
-                        {snippet}
-                      </p>
-                      <p className="mt-1.5 text-xs text-[#475569] dark:text-[#94A3B8] font-mono tabular-nums truncate">
-                        {subLabel
-                          ? `${subLabel}${topLabel ? ` · ${topLabel}` : ''}`
-                          : note.category || (isBn ? 'সাধারণ' : 'General')}{' '}
-                        · {formatDateBD(note.updatedAt.slice(0, 10), language)}
-                      </p>
-                    </button>
-                  );
-                })
-              )}
+
+                      <div className="flex items-center gap-1.5 text-[11.5px] text-[#64748B] dark:text-[#94A3B8] font-mono tabular-nums">
+                        <Calendar className="h-3.5 w-3.5 shrink-0" />
+                        <span>{formatDateBD(note.createdAt.slice(0, 10), language)}</span>
+                      </div>
+                    </div>
+
+                    {/* Card Footer Action Buttons */}
+                    <div className="px-4 py-3 bg-[#F8FAFC] dark:bg-[#0F172A]/80 border-t border-[#DDE4F0] dark:border-[#273651] flex items-center justify-between gap-2">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={isOpening}
+                        onClick={() => handleOpenCard(note, primaryAtt, resolvedType)}
+                        className="h-8.5 px-3 text-[12.5px]"
+                      >
+                        {isOpening ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5" />
+                        )}
+                        <span>{isBn ? 'পড়ুন' : 'Open / Read'}</span>
+                      </Button>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setDetailState({ noteId: note.id, mode: 'edit' })}
+                          title={isBn ? 'সম্পাদনা (Edit)' : 'Edit'}
+                          aria-label={isBn ? 'সম্পাদনা' : 'Edit'}
+                          className="h-8.5 w-8.5 rounded-lg border border-[#DDE4F0] dark:border-[#273651] bg-white dark:bg-[#131C2E] text-[#334155] dark:text-[#CBD5E1] hover:border-[#3B82F6] hover:text-[#2563EB] inline-flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                        </button>
+
+                        {primaryAtt && (
+                          <button
+                            type="button"
+                            disabled={downloadingId === primaryAtt.id}
+                            onClick={() => void handleDownloadAttachment(primaryAtt)}
+                            title={isBn ? 'ডাউনলোড' : 'Download'}
+                            aria-label={isBn ? 'ডাউনলোড' : 'Download'}
+                            className="h-8.5 w-8.5 rounded-lg border border-[#DDE4F0] dark:border-[#273651] bg-white dark:bg-[#131C2E] text-[#334155] dark:text-[#CBD5E1] hover:border-emerald-500 hover:text-emerald-600 inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            {downloadingId === primaryAtt.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Download className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(note)}
+                          title={isBn ? 'মুছুন' : 'Delete'}
+                          aria-label={isBn ? 'মুছুন' : 'Delete'}
+                          className="h-8.5 w-8.5 rounded-lg border border-rose-200 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/25 inline-flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </Card>
+                );
+              })}
             </div>
-          </Card>
-
-          {/* Right column: Rich Text Editor + Subject/Topic Selector + Topic Attachments */}
-          <Card className="lg:col-span-8 flex flex-col min-h-[460px] min-w-0">
-            {!activeNote ? (
-              <EmptyState
-                title={t.notesModule.selectNote}
-                description={t.notesModule.selectNoteDesc}
-                actionLabel={t.notesModule.newNote}
-                onAction={() => void handleCreateNote()}
-              />
-            ) : (
-              <div className="flex flex-col h-full gap-4">
-                {/* Title + Save state + Favourite + Manual Save + Delete */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DDE4F0] dark:border-[#273651]">
-                  <input
-                    type="text"
-                    value={draftTitle}
-                    onChange={(e) => {
-                      setDraftTitle(e.target.value);
-                      dirtyRef.current = true;
-                      setSaveStatus('unsaved');
-                    }}
-                    placeholder={t.notesModule.untitled}
-                    aria-label={t.common.title}
-                    className="text-lg font-bold bg-transparent text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none w-full leading-[1.5]"
-                  />
-
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {saveStatus === 'saving' && (
-                      <span className="inline-flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 font-medium">
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        <span>{isBn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…'}</span>
-                      </span>
-                    )}
-                    {saveStatus === 'saved' && (
-                      <span className="inline-flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
-                        <Check className="h-3.5 w-3.5" />
-                        <span>{isBn ? 'সংরক্ষিত' : 'Saved'}</span>
-                      </span>
-                    )}
-                    {saveStatus === 'unsaved' && (
-                      <span className="text-xs text-amber-700 dark:text-amber-300 font-medium">
-                        {isBn ? 'অসংরক্ষিত' : 'Unsaved'}
-                      </span>
-                    )}
-
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={handleManualSave}
-                      disabled={saveStatus === 'saving'}
-                    >
-                      <Save className="h-3.5 w-3.5" />
-                      <span>{isBn ? 'সংরক্ষণ' : 'Save'}</span>
-                    </Button>
-
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => void handleToggleFavorite(activeNote)}
-                    >
-                      <Star
-                        className={`h-3.5 w-3.5 ${
-                          activeNote.isFavorite || activeNote.pinned
-                            ? 'fill-amber-500 text-amber-500'
-                            : ''
-                        }`}
-                      />
-                      <span>
-                        {activeNote.isFavorite || activeNote.pinned
-                          ? isBn
-                            ? 'প্রিয় সরান'
-                            : 'Unfavourite'
-                          : isBn
-                          ? 'প্রিয় করুন'
-                          : 'Favourite'}
-                      </span>
-                    </Button>
-
-                    <Button
-                      variant="danger"
-                      size="icon"
-                      className="h-9 w-9"
-                      onClick={() =>
-                        setDeleteTarget({
-                          type: 'note',
-                          id: activeNote.id,
-                          label: activeNote.title || t.notesModule.untitled,
-                        })
-                      }
-                      aria-label={t.common.delete}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-
-                {saveError && (
-                  <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-500/30 dark:bg-rose-950/35 px-3 py-2 text-xs text-rose-800 dark:text-rose-200">
-                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                    <span>{saveError}</span>
-                  </div>
-                )}
-
-                {/* Subject & Topic assignment for active note */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="flex items-end gap-1.5">
-                    <div className="flex-1 min-w-0">
-                      <Field label={isBn ? 'বিষয়' : 'Subject'}>
-                        <Select
-                          value={draftSubjectId}
-                          onChange={(e) => {
-                            setDraftSubjectId(e.target.value);
-                            setDraftTopicId('');
-                            dirtyRef.current = true;
-                            setSaveStatus('unsaved');
-                          }}
-                          className="h-10 min-h-[40px] text-[13px]"
-                        >
-                          <option value="">
-                            {isBn ? 'বিষয় নির্বাচন করুন' : 'Select subject'}
-                          </option>
-                          {subjects.map((sub) => (
-                            <option key={sub.id} value={sub.id}>
-                              {sub.name}
-                            </option>
-                          ))}
-                        </Select>
-                      </Field>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => openSubjectModal()}
-                      title={isBn ? 'নতুন বিষয় যোগ করুন' : 'Add subject'}
-                      className="h-10 w-10 border border-[#CBD5E1] dark:border-[#334666]"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </div>
-
-                  <div className="flex items-end gap-1.5">
-                    <div className="flex-1 min-w-0">
-                      <Field label={isBn ? 'টপিক' : 'Topic'}>
-                        <Select
-                          value={draftTopicId}
-                          onChange={(e) => {
-                            setDraftTopicId(e.target.value);
-                            dirtyRef.current = true;
-                            setSaveStatus('unsaved');
-                          }}
-                          disabled={!draftSubjectId}
-                          className="h-10 min-h-[40px] text-[13px]"
-                        >
-                          <option value="">
-                            {draftSubjectId
-                              ? isBn
-                                ? 'টপিক নির্বাচন করুন'
-                                : 'Select topic'
-                              : isBn
-                              ? 'প্রথমে বিষয় দিন'
-                              : 'Choose subject first'}
-                          </option>
-                          {editorTopics.map((tp) => (
-                            <option key={tp.id} value={tp.id}>
-                              {tp.name}
-                            </option>
-                          ))}
-                        </Select>
-                      </Field>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      disabled={subjects.length === 0}
-                      onClick={() => openTopicModal()}
-                      title={isBn ? 'নতুন টপিক যোগ করুন' : 'Add topic'}
-                      className="h-10 w-10 border border-[#CBD5E1] dark:border-[#334666]"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Rich Text Editor (Bold, Italic, Underline, Bullet List, Numbered List) */}
-                <RichTextEditor
-                  noteId={activeNote.id}
-                  initialHtml={activeNote.contentHtml ?? plainTextToRichHtml(activeNote.content)}
-                  placeholder={t.notesModule.contentPlaceholder}
-                  onChangeHtml={(html) => {
-                    setDraftHtml(html);
-                    dirtyRef.current = true;
-                    setSaveStatus('unsaved');
-                  }}
-                />
-
-                {/* Preserved Topic-wise PDF & Image Attachment System */}
-                <TopicAttachmentsSection
-                  note={activeNote}
-                  assignedTopic={assignedTopicForAttachments}
-                  onUpdateTopics={handleUpdateAttachmentTopics}
-                  onCountChange={setAttachmentCount}
-                />
-              </div>
-            )}
-          </Card>
-        </div>
+          )}
+        </>
       )}
 
-      {/* Create / Rename Subject Modal */}
-      <Modal
-        open={subjectModalOpen}
-        onClose={() => setSubjectModalOpen(false)}
-        title={
-          editingSubject
-            ? isBn
-              ? 'বিষয় সম্পাদনা'
-              : 'Rename Subject'
-            : isBn
-            ? 'নতুন বিষয় তৈরি করুন'
-            : 'Create Subject'
-        }
-      >
-        <form onSubmit={handleSaveSubjectModal} className="space-y-4">
-          {modalError && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 dark:bg-rose-950/35 px-3 py-2 text-xs text-rose-800 dark:text-rose-200">
-              {modalError}
-            </div>
-          )}
-          <Field label={isBn ? 'বিষয়ের নাম *' : 'Subject Name *'}>
-            <Input
-              required
-              autoFocus
-              value={subjectNameInput}
-              onChange={(e) => setSubjectNameInput(e.target.value)}
-              placeholder={isBn ? 'যেমন: বাংলা সাহিত্য, সংবিধান' : 'e.g., Bangla Literature'}
-            />
-          </Field>
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setSubjectModalOpen(false)}>
-              {isBn ? 'বাতিল' : 'Cancel'}
-            </Button>
-            <Button type="submit" variant="primary" disabled={modalBusy}>
-              {modalBusy && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>{isBn ? 'সংরক্ষণ করুন' : 'Save'}</span>
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      {/* + Add Note Modal */}
+      <AddNoteModal
+        open={addModalOpen}
+        onClose={() => setAddModalOpen(false)}
+        defaultSubjectId={filterSubjectId}
+        defaultTopicId={filterTopicId}
+      />
 
-      {/* Create / Rename Topic Modal */}
-      <Modal
-        open={topicModalOpen}
-        onClose={() => setTopicModalOpen(false)}
-        title={
-          editingTopic
-            ? isBn
-              ? 'টপিক সম্পাদনা'
-              : 'Rename Topic'
-            : isBn
-            ? 'নতুন টপিক তৈরি করুন'
-            : 'Create Topic'
-        }
-      >
-        <form onSubmit={handleSaveTopicModal} className="space-y-4">
-          {modalError && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 dark:bg-rose-950/35 px-3 py-2 text-xs text-rose-800 dark:text-rose-200">
-              {modalError}
-            </div>
-          )}
-          {!editingTopic && (
-            <Field label={isBn ? 'বিষয় *' : 'Subject *'}>
-              <Select
-                value={topicSubjectInput}
-                onChange={(e) => setTopicSubjectInput(e.target.value)}
-              >
-                {subjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          )}
-          <Field label={isBn ? 'টপিকের নাম *' : 'Topic Name *'}>
-            <Input
-              required
-              autoFocus
-              value={topicNameInput}
-              onChange={(e) => setTopicNameInput(e.target.value)}
-              placeholder={isBn ? 'যেমন: প্রাচীন যুগ, মৌলিক অধিকার' : 'e.g., Ancient Period'}
-            />
-          </Field>
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setTopicModalOpen(false)}>
-              {isBn ? 'বাতিল' : 'Cancel'}
-            </Button>
-            <Button type="submit" variant="primary" disabled={modalBusy}>
-              {modalBusy && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>{isBn ? 'সংরক্ষণ করুন' : 'Save'}</span>
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      {/* Subject & Topic Manager Modal */}
+      <SubjectTopicManagerModal
+        open={managerModalOpen}
+        onClose={() => setManagerModalOpen(false)}
+        initialSubjectId={filterSubjectId !== 'all' ? filterSubjectId : ''}
+      />
 
-      {/* Delete Confirmation Modal */}
+      {/* Open / Read / Edit Note Modal */}
+      <NoteDetailModal
+        open={Boolean(activeDetailNote)}
+        note={activeDetailNote}
+        initialMode={detailState?.mode ?? 'read'}
+        primaryAttachment={activeDetailPrimaryAttachment}
+        onClose={() => setDetailState(null)}
+        onOpenAttachment={(att) => void handleOpenAttachmentViewer(att)}
+        onDownloadAttachment={(att) => void handleDownloadAttachment(att)}
+        onRequestDeleteNote={(noteToDelete) => setDeleteTarget(noteToDelete)}
+      />
+
+      {/* Continuous Scroll Full-Screen PDF Reader */}
+      <PdfViewerModal
+        open={viewerAttachment?.fileType === 'application/pdf'}
+        attachment={viewerAttachment}
+        signedUrl={viewerUrl}
+        onClose={() => {
+          setViewerAttachment(null);
+          setViewerUrl(null);
+        }}
+        onDownload={(att) => void handleDownloadAttachment(att)}
+        isDownloading={Boolean(viewerAttachment && downloadingId === viewerAttachment.id)}
+      />
+
+      {/* Full-Screen Zoomable Image Viewer */}
+      <ImageViewerModal
+        open={Boolean(viewerAttachment && viewerAttachment.fileType.startsWith('image/'))}
+        attachment={viewerAttachment}
+        signedUrl={viewerUrl}
+        onClose={() => {
+          setViewerAttachment(null);
+          setViewerUrl(null);
+        }}
+        onDownload={(att) => void handleDownloadAttachment(att)}
+        isDownloading={Boolean(viewerAttachment && downloadingId === viewerAttachment.id)}
+      />
+
+      {/* Delete Note Confirmation Modal */}
       <Modal
         open={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
-        title={isBn ? 'মুছে ফেলার নিশ্চিতকরণ' : 'Confirm Delete'}
+        onClose={() => {
+          if (!deleteBusy) setDeleteTarget(null);
+        }}
+        title={isBn ? 'নোট মুছে ফেলার নিশ্চিতকরণ' : 'Confirm Delete Note'}
+        maxWidth="max-w-md"
       >
         <div className="space-y-4">
-          {modalError && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 dark:bg-rose-950/35 px-3 py-2 text-xs text-rose-800 dark:text-rose-200">
-              {modalError}
-            </div>
-          )}
-          <p className="text-sm text-[#334155] dark:text-[#CBD5E1] leading-[1.6]">
+          <p className="text-[14px] text-[#334155] dark:text-[#CBD5E1] leading-[1.65]">
             {isBn
-              ? `আপনি কি নিশ্চিতভাবে "${deleteTarget?.label ?? ''}" মুছে ফেলতে চান? এই কাজটি আর ফিরিয়ে আনা যাবে না।`
-              : `Are you sure you want to delete "${deleteTarget?.label ?? ''}"? This cannot be undone.`}
+              ? `আপনি কি নিশ্চিতভাবে "${deleteTarget?.title || 'এই নোটটি'}" এবং এর সাথে যুক্ত ফাইলগুলো স্থায়ীভাবে মুছে ফেলতে চান? এই কাজটি আর ফিরিয়ে আনা যাবে না।`
+              : `Are you sure you want to permanently delete "${deleteTarget?.title || 'this note'}" and any attached files? This action cannot be undone.`}
           </p>
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setDeleteTarget(null)}>
+            <Button
+              variant="ghost"
+              disabled={deleteBusy}
+              onClick={() => setDeleteTarget(null)}
+            >
               {isBn ? 'বাতিল' : 'Cancel'}
             </Button>
-            <Button variant="danger" onClick={() => void handleConfirmDelete()} disabled={modalBusy}>
-              {modalBusy && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>{isBn ? 'মুছে ফেলুন' : 'Delete'}</span>
+            <Button
+              variant="danger"
+              disabled={deleteBusy}
+              onClick={() => void handleConfirmDeleteNote()}
+            >
+              {deleteBusy && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>{isBn ? 'হ্যাঁ, মুছে ফেলুন' : 'Delete'}</span>
             </Button>
           </div>
         </div>

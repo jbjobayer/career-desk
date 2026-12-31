@@ -262,12 +262,14 @@ export interface Database {
           id: string;
           user_id: string;
           note_id: string;
+          subject_id: string | null;
           topic_id: string;
           topic_label: string;
           file_name: string;
           storage_path: string;
           file_type: string;
           file_size: number;
+          page_count: number | null;
           created_at: string;
           updated_at: string;
         };
@@ -275,12 +277,14 @@ export interface Database {
           id?: string;
           user_id: string;
           note_id: string;
+          subject_id?: string | null;
           topic_id?: string;
           topic_label?: string;
           file_name: string;
           storage_path: string;
           file_type: string;
           file_size: number;
+          page_count?: number | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -288,12 +292,14 @@ export interface Database {
           id?: string;
           user_id?: string;
           note_id?: string;
+          subject_id?: string | null;
           topic_id?: string;
           topic_label?: string;
           file_name?: string;
           storage_path?: string;
           file_type?: string;
           file_size?: number;
+          page_count?: number | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -356,6 +362,7 @@ export interface Database {
           user_id: string;
           subject_id: string | null;
           topic_id: string | null;
+          note_type: string;
           title: string;
           category: string;
           content: string;
@@ -371,6 +378,7 @@ export interface Database {
           user_id: string;
           subject_id?: string | null;
           topic_id?: string | null;
+          note_type?: string;
           title?: string;
           category?: string;
           content?: string;
@@ -386,6 +394,7 @@ export interface Database {
           user_id?: string;
           subject_id?: string | null;
           topic_id?: string | null;
+          note_type?: string;
           title?: string;
           category?: string;
           content?: string;

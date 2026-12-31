@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
+import { useNotes } from '../../context/NotesContext';
 import type { NoteAttachment, NoteItem, NoteTopic } from '../../types/career';
 import {
   ATTACHMENT_ACCEPT_ATTR,
@@ -30,7 +31,8 @@ import {
   uploadNoteAttachment,
 } from '../../services/noteAttachmentsService';
 import { createRecordId } from '../../services/careerService';
-import { formatDateBD } from '../../utils/formatters';
+import { formatDateBD, localizeDigits } from '../../utils/formatters';
+import { inspectPdfPageCount } from '../../utils/pdfUtils';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
@@ -65,6 +67,7 @@ export function TopicAttachmentsSection({
 }: TopicAttachmentsSectionProps) {
   const { language } = useApp();
   const { user, session, isConfigured } = useAuth();
+  const { upsertAttachmentLocal, removeAttachmentLocal } = useNotes();
   const isBn = language === 'bn';
 
   const [attachments, setAttachments] = useState<NoteAttachment[]>([]);
@@ -243,13 +246,19 @@ export function TopicAttachmentsSection({
           ...prev,
         ]);
 
+        const isPdfCandidate =
+          file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+        const pageCount = isPdfCandidate ? await inspectPdfPageCount(file) : null;
+
         const result = await uploadNoteAttachment({
           userId: user.id,
           accessToken: session.access_token,
           noteId: note.id,
+          subjectId: note.subjectId ?? null,
           topicId: topic.id,
           topicLabel: topic.label,
           file,
+          pageCount,
           language,
           onProgress: (percent) => {
             setUploadQueue((prev) =>
@@ -304,12 +313,15 @@ export function TopicAttachmentsSection({
           return next;
         });
 
+        let signedThumb: string | undefined;
         if (created.fileType.startsWith('image/')) {
           const signedRes = await createAttachmentSignedUrl(created.storagePath, language);
           if (signedRes.data) {
+            signedThumb = signedRes.data;
             setThumbnailUrls((prev) => ({ ...prev, [created.storagePath]: signedRes.data! }));
           }
         }
+        upsertAttachmentLocal(created, signedThumb);
       }),
     );
   };
@@ -368,6 +380,7 @@ export function TopicAttachmentsSection({
       onCountChange?.(note.id, next.length);
       return next;
     });
+    removeAttachmentLocal(removedId, removedPath);
     setThumbnailUrls((prev) => {
       const next = { ...prev };
       delete next[removedPath];
@@ -751,6 +764,16 @@ export function TopicAttachmentsSection({
                                 </span>
                                 <span>·</span>
                                 <span>{formatFileSize(file.fileSize, language)}</span>
+                                {isPdf && file.pageCount ? (
+                                  <>
+                                    <span>·</span>
+                                    <span>
+                                      {isBn
+                                        ? `${localizeDigits(file.pageCount, language)} পৃষ্ঠা`
+                                        : `${file.pageCount} pages`}
+                                    </span>
+                                  </>
+                                ) : null}
                                 <span>·</span>
                                 <span>{formatDateBD(file.createdAt.slice(0, 10), language)}</span>
                               </div>

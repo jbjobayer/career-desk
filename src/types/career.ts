@@ -223,16 +223,20 @@ export type SupportedAttachmentMime =
   | 'image/png'
   | 'image/webp';
 
+export type NoteType = 'text' | 'image' | 'pdf';
+
 export interface NoteAttachment {
   id: string;
   userId: string;
   noteId: string;
+  subjectId?: string | null;
   topicId: string;
   topicLabel: string;
   fileName: string;
   storagePath: string;
   fileType: SupportedAttachmentMime;
   fileSize: number;
+  pageCount?: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -257,6 +261,7 @@ export interface NoteTopicItem {
 export interface NoteItem extends BaseRecord {
   subjectId?: string | null;
   topicId?: string | null;
+  noteType?: NoteType;
   title: string;
   category: string;
   content: string;

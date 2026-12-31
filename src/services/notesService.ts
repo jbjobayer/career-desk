@@ -5,6 +5,7 @@ import type {
   NoteSubjectItem,
   NoteTopic,
   NoteTopicItem,
+  NoteType,
 } from '../types/career';
 import type { Database, Json } from '../types/supabase';
 import { htmlToPlainText, plainTextToRichHtml, sanitizeRichHtml } from '../utils/richText';
@@ -27,13 +28,19 @@ export function isNotesSchemaMissing(error: unknown): boolean {
 export function formatNotesError(error: unknown, language: Language): string {
   if (isNotesSchemaMissing(error)) {
     return language === 'bn'
-      ? 'Supabase-এ My Notes টেবিলগুলো এখনো তৈরি করা হয়নি। অনুগ্রহ করে Supabase SQL Editor-এ 20261231210000_create_notes_module.sql রান করুন।'
-      : 'My Notes tables are missing in Supabase. Please run 20261231210000_create_notes_module.sql in Supabase SQL Editor.';
+      ? 'Supabase-এ My Notes টেবিলগুলো এখনো তৈরি করা হয়নি। অনুগ্রহ করে Supabase SQL Editor-এ 20261231210000_create_notes_module.sql এবং 20261231220000_enhance_notes_cards_and_attachments.sql রান করুন।'
+      : 'My Notes tables are missing in Supabase. Please run 20261231210000_create_notes_module.sql and 20261231220000_enhance_notes_cards_and_attachments.sql in Supabase SQL Editor.';
   }
+  const code = (error as { code?: string })?.code ?? '';
   const msg =
     error instanceof Error
       ? error.message
       : String((error as { message?: string })?.message ?? '');
+  if (code === '42703' || code === 'PGRST204' || msg.toLowerCase().includes('note_type')) {
+    return language === 'bn'
+      ? 'নতুন My Notes আপডেটের জন্য Supabase SQL Editor-এ 20261231220000_enhance_notes_cards_and_attachments.sql রান করুন।'
+      : 'Please run 20261231220000_enhance_notes_cards_and_attachments.sql in Supabase SQL Editor to enable the new My Notes columns.';
+  }
   if (msg.toLowerCase().includes('duplicate key')) {
     return language === 'bn'
       ? 'এই নামে ইতিমধ্যেই একটি আইটেম রয়েছে।'
@@ -84,6 +91,11 @@ function normalizeNoteTopics(raw: Json): NoteTopic[] {
     .filter((item): item is NoteTopic => Boolean(item));
 }
 
+function normalizeNoteType(raw: unknown): NoteType {
+  if (raw === 'image' || raw === 'pdf') return raw;
+  return 'text';
+}
+
 function mapNote(row: NoteRow): NoteItem {
   const safeHtml = sanitizeRichHtml(row.content_html || plainTextToRichHtml(row.content || ''));
   const plain = (row.content || '').trim() || htmlToPlainText(safeHtml);
@@ -94,6 +106,7 @@ function mapNote(row: NoteRow): NoteItem {
     origin: 'user',
     subjectId: row.subject_id,
     topicId: row.topic_id,
+    noteType: normalizeNoteType((row as { note_type?: unknown }).note_type),
     title: row.title ?? '',
     category: row.category ?? '',
     content: plain,
@@ -228,11 +241,22 @@ export async function deleteNoteTopic(
 export interface CreateNoteInput {
   subjectId?: string | null;
   topicId?: string | null;
+  noteType?: NoteType;
   title: string;
   category?: string;
   contentHtml?: string;
   isFavorite?: boolean;
   topics?: NoteTopic[];
+}
+
+function isMissingNoteTypeColumn(error: unknown): boolean {
+  const err = error as { code?: string; message?: string } | null;
+  if (!err) return false;
+  const msg = (err.message ?? '').toLowerCase();
+  return (
+    (err.code === '42703' || err.code === 'PGRST204') &&
+    msg.includes('note_type')
+  );
 }
 
 export async function createNoteRecord(
@@ -244,31 +268,45 @@ export async function createNoteRecord(
   const safeHtml = sanitizeRichHtml(input.contentHtml ?? '');
   const plain = htmlToPlainText(safeHtml);
   const fav = Boolean(input.isFavorite);
+  const noteType = input.noteType ?? 'text';
 
-  const { data, error } = await client
+  const baseInsert = {
+    user_id: userId,
+    subject_id: input.subjectId || null,
+    topic_id: input.topicId || null,
+    title: input.title,
+    category: (input.category ?? '').trim(),
+    content: plain,
+    content_html: safeHtml,
+    is_favorite: fav,
+    pinned: fav,
+    topics: (input.topics ?? []) as unknown as Json,
+  };
+
+  let { data, error } = await client
     .from('notes')
-    .insert({
-      user_id: userId,
-      subject_id: input.subjectId || null,
-      topic_id: input.topicId || null,
-      title: input.title,
-      category: (input.category ?? '').trim(),
-      content: plain,
-      content_html: safeHtml,
-      is_favorite: fav,
-      pinned: fav,
-      topics: (input.topics ?? []) as unknown as Json,
-    })
+    .insert({ ...baseInsert, note_type: noteType })
     .select('*')
     .single();
 
-  if (error) throw error;
+  // Fallback if user has not yet applied 20261231220000_enhance_notes_cards_and_attachments.sql
+  if (error && isMissingNoteTypeColumn(error)) {
+    const retry = await client.from('notes').insert(baseInsert).select('*').single();
+    data = retry.data;
+    error = retry.error;
+    if (!error && data) {
+      return { ...mapNote(data), noteType };
+    }
+  }
+
+  if (error || !data) throw error ?? new Error('Failed to create note.');
   return mapNote(data);
 }
 
 export interface UpdateNoteInput {
   subjectId?: string | null;
   topicId?: string | null;
+  noteType?: NoteType;
   title?: string;
   category?: string;
   contentHtml?: string;
@@ -287,6 +325,7 @@ export async function updateNoteRecord(
 
   if (patch.subjectId !== undefined) dbPatch.subject_id = patch.subjectId || null;
   if (patch.topicId !== undefined) dbPatch.topic_id = patch.topicId || null;
+  if (patch.noteType !== undefined) dbPatch.note_type = patch.noteType;
   if (patch.title !== undefined) dbPatch.title = patch.title;
   if (patch.category !== undefined) dbPatch.category = patch.category.trim();
   if (patch.contentHtml !== undefined) {
@@ -302,7 +341,7 @@ export async function updateNoteRecord(
     dbPatch.topics = patch.topics as unknown as Json;
   }
 
-  const { data, error } = await client
+  let { data, error } = await client
     .from('notes')
     .update(dbPatch)
     .eq('id', noteId)
@@ -310,7 +349,21 @@ export async function updateNoteRecord(
     .select('*')
     .single();
 
-  if (error) throw error;
+  if (error && isMissingNoteTypeColumn(error) && 'note_type' in dbPatch) {
+    const fallbackPatch = { ...dbPatch };
+    delete fallbackPatch.note_type;
+    const retry = await client
+      .from('notes')
+      .update(fallbackPatch)
+      .eq('id', noteId)
+      .eq('user_id', userId)
+      .select('*')
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
+
+  if (error || !data) throw error ?? new Error('Failed to update note.');
   return mapNote(data);
 }
 
