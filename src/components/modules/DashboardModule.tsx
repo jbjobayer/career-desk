@@ -78,6 +78,7 @@ export function DashboardModule() {
   const {
     tasks: studyTasks,
     dailyTargetMinutes,
+    weeklyTargetMinutes,
     isLoading: studyLoading,
     error: studyError,
     refreshStudy,
@@ -105,6 +106,20 @@ export function DashboardModule() {
   const completedRoutineCount = allTodayTasks.filter((task) => task.status === 'completed').length;
   const todayCompletedMinutes = allTodayTasks
     .filter((task) => task.status === 'completed')
+    .reduce((sum, task) => sum + task.durationMinutes, 0);
+
+  const sevenDaysAgo = new Date(`${referenceToday}T00:00:00`);
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+  const sevenDaysAgoIso = `${sevenDaysAgo.getFullYear()}-${String(
+    sevenDaysAgo.getMonth() + 1,
+  ).padStart(2, '0')}-${String(sevenDaysAgo.getDate()).padStart(2, '0')}`;
+  const weeklyCompletedMinutes = studyTasks
+    .filter(
+      (task) =>
+        task.status === 'completed' &&
+        task.dueDate >= sevenDaysAgoIso &&
+        task.dueDate <= referenceToday,
+    )
     .reduce((sum, task) => sum + task.durationMinutes, 0);
 
   const upcomingExams = [...data.reminders]
@@ -480,22 +495,32 @@ export function DashboardModule() {
                 barClassName="bg-gradient-to-r from-emerald-500 to-teal-500"
               />
               {!studyLoading && !studyError && (
-                <div className="flex items-center justify-between text-xs text-[#475569] dark:text-[#94A3B8] tabular-nums">
-                  <span>
-                    {t.planner.todayProgressLabel}:{' '}
-                    <span className="font-mono font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-                      {localizeDigits(todayCompletedMinutes, language)} /{' '}
-                      {localizeDigits(dailyTargetMinutes, language)}
-                      {t.common.minutesShort}
+                <div className="space-y-1 text-xs text-[#475569] dark:text-[#94A3B8] tabular-nums">
+                  <div className="flex items-center justify-between gap-2">
+                    <span>
+                      {t.planner.todayProgressLabel}:{' '}
+                      <span className="font-mono font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                        {localizeDigits(todayCompletedMinutes, language)} /{' '}
+                        {localizeDigits(dailyTargetMinutes, language)}
+                        {t.common.minutesShort}
+                      </span>
                     </span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveModule('planner')}
-                    className="font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
-                  >
-                    {t.common.viewAll}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveModule('planner')}
+                      className="font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+                    >
+                      {t.common.viewAll}
+                    </button>
+                  </div>
+                  <p>
+                    {language === 'bn' ? 'সাপ্তাহিক অগ্রগতি' : 'Weekly progress'}:{' '}
+                    <span className="font-mono font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                      {localizeDigits((weeklyCompletedMinutes / 60).toFixed(1), language)} /{' '}
+                      {localizeDigits((weeklyTargetMinutes / 60).toFixed(1), language)}{' '}
+                      {t.common.hoursShort}
+                    </span>
+                  </p>
                 </div>
               )}
             </div>
@@ -553,7 +578,13 @@ export function DashboardModule() {
                         {task.title}
                       </p>
                       <p className="text-[12.5px] text-[#475569] dark:text-[#94A3B8] leading-[1.5] tabular-nums">
-                        {task.subject} · {localizeDigits(task.durationMinutes, language)}
+                        {task.subject}
+                        {task.startTime
+                          ? ` · ${formatTimeBD(task.startTime, language)}${
+                              task.endTime ? `–${formatTimeBD(task.endTime, language)}` : ''
+                            }`
+                          : ''}{' '}
+                        · {localizeDigits(task.durationMinutes, language)}
                         {t.common.minutesShort} · {t.planner.statuses[task.status]}
                       </p>
                     </div>

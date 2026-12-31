@@ -42,6 +42,7 @@ import { SegmentedControl } from '../ui/SegmentedControl';
 import { EmptyState } from '../ui/EmptyState';
 import { Modal } from '../ui/Modal';
 import { ProgressBar } from '../ui/ProgressBar';
+import { StudyAnalyticsSection } from '../planner/StudyAnalyticsSection';
 
 const STATUSES: StudyTaskStatus[] = ['pending', 'in_progress', 'completed', 'missed'];
 
@@ -79,6 +80,7 @@ interface TaskFormState {
   routineType: StudyRoutineType;
   dueDate: string;
   startTime: string;
+  endTime: string;
   durationMinutes: string;
   priority: TaskPriority;
   status: StudyTaskStatus;
@@ -92,11 +94,30 @@ const emptyForm = (defaultDate: string): TaskFormState => ({
   routineType: 'daily',
   dueDate: defaultDate,
   startTime: '',
+  endTime: '',
   durationMinutes: '45',
   priority: 'medium',
   status: 'pending',
   notes: '',
 });
+
+function computeDurationMinutes(startTime: string, endTime: string): number | null {
+  if (!startTime || !endTime) return null;
+  const [sh, sm] = startTime.split(':').map(Number);
+  const [eh, em] = endTime.split(':').map(Number);
+  if (
+    !Number.isFinite(sh) ||
+    !Number.isFinite(sm) ||
+    !Number.isFinite(eh) ||
+    !Number.isFinite(em)
+  ) {
+    return null;
+  }
+  let diff = eh * 60 + em - (sh * 60 + sm);
+  if (diff <= 0) return -1;
+  diff = Math.min(720, Math.max(5, diff));
+  return diff;
+}
 
 export function StudyPlannerModule() {
   const { t, language } = useApp();
@@ -106,6 +127,7 @@ export function StudyPlannerModule() {
     isLoading,
     error,
     missingTable,
+    missingColumn,
     refreshStudy,
     addTask,
     editTask,
@@ -221,6 +243,10 @@ export function StudyPlannerModule() {
     return tasksByDate.get(selectedDate) ?? [];
   }, [tasksByDate, selectedDate]);
 
+  const todayTasksList = useMemo(() => {
+    return tasks.filter((task) => task.dueDate === todayIso);
+  }, [tasks, todayIso]);
+
   const shiftMonth = (delta: number) => {
     const next = new Date(viewYear, viewMonth + delta, 1);
     setViewYear(next.getFullYear());
@@ -256,6 +282,7 @@ export function StudyPlannerModule() {
       routineType: task.routineType,
       dueDate: task.dueDate,
       startTime: task.startTime ?? '',
+      endTime: task.endTime ?? '',
       durationMinutes: String(task.durationMinutes),
       priority: task.priority,
       status: task.status,
@@ -278,6 +305,18 @@ export function StudyPlannerModule() {
       return;
     }
 
+    if (form.startTime && form.endTime) {
+      const calc = computeDurationMinutes(form.startTime, form.endTime);
+      if (calc === -1) {
+        setFormError(
+          language === 'bn'
+            ? 'শেষের সময় শুরুর সময়ের চেয়ে পরে হতে হবে।'
+            : 'End time must be after start time.',
+        );
+        return;
+      }
+    }
+
     setSaving(true);
     const payload = {
       title: form.title.trim(),
@@ -286,6 +325,7 @@ export function StudyPlannerModule() {
       routineType: form.routineType,
       dueDate: form.dueDate.trim(),
       startTime: form.startTime.trim(),
+      endTime: form.endTime.trim(),
       durationMinutes: Math.min(720, Math.max(5, Number(form.durationMinutes) || 45)),
       priority: form.priority,
       status: form.status,
@@ -412,7 +452,10 @@ export function StudyPlannerModule() {
             {task.startTime && (
               <>
                 <span aria-hidden="true">·</span>
-                <span>{formatTimeBD(task.startTime, language)}</span>
+                <span>
+                  {formatTimeBD(task.startTime, language)}
+                  {task.endTime ? ` – ${formatTimeBD(task.endTime, language)}` : ''}
+                </span>
               </>
             )}
             <span aria-hidden="true">·</span>
@@ -544,6 +587,20 @@ export function StudyPlannerModule() {
             <RefreshCw className="h-3.5 w-3.5" />
             <span>{t.planner.retry}</span>
           </Button>
+        </div>
+      )}
+
+      {missingColumn && !error && (
+        <div
+          role="status"
+          className="rounded-2xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-950/30 p-3.5 flex items-start gap-2.5 text-[13px] text-amber-950 dark:text-amber-100 leading-[1.6]"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+          <span className="break-words">
+            {language === 'bn'
+              ? 'শেষের সময়, সাপ্তাহিক লক্ষ্য ও বিষয়ভিত্তিক লক্ষ্য সংরক্ষণ করতে supabase/migrations/20261231180000_enhance_study_planner.sql ফাইলটি Supabase SQL Editor-এ রান করুন।'
+              : 'Run supabase/migrations/20261231180000_enhance_study_planner.sql in the Supabase SQL Editor to enable end time, weekly targets, and subject targets.'}
+          </span>
         </div>
       )}
 
@@ -718,6 +775,15 @@ export function StudyPlannerModule() {
         </Card>
       </div>
 
+      {/* Progress Chart, Weekly Target & Subject-wise Targets */}
+      {!isLoading && !error && (
+        <StudyAnalyticsSection
+          disabled={missingTable}
+          onSuccess={(msg) => showSuccess(msg)}
+          onError={(msg) => setActionError(msg)}
+        />
+      )}
+
       {/* View toggle + Filters */}
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
         <div className="sm:col-span-3 lg:col-span-3 flex items-center gap-1.5 rounded-xl bg-white dark:bg-[#131C2E] border border-[#DDE4F0] dark:border-[#273651] p-1">
@@ -855,6 +921,18 @@ export function StudyPlannerModule() {
               </h2>
               <div className="flex items-center gap-1">
                 <Button
+                  variant="secondary"
+                  size="sm"
+                  className="h-8 px-2.5 text-xs mr-1"
+                  onClick={() => {
+                    setViewYear(todayObj.getFullYear());
+                    setViewMonth(todayObj.getMonth());
+                    setSelectedDate(todayIso);
+                  }}
+                >
+                  {language === 'bn' ? 'আজ' : 'Today'}
+                </Button>
+                <Button
                   variant="ghost"
                   size="icon"
                   className="h-8 w-8"
@@ -953,6 +1031,38 @@ export function StudyPlannerModule() {
               </div>
             )}
           </Card>
+
+          {/* Dedicated Today's Routine section when viewing a different date */}
+          {selectedDate !== todayIso && (
+            <Card padded={false} className="lg:col-span-12 overflow-hidden min-w-0">
+              <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 bg-blue-50/70 dark:bg-blue-500/10 border-b border-[#DDE4F0] dark:border-[#273651]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="h-2.5 w-2.5 rounded-full bg-blue-600 shrink-0" />
+                  <h3 className="text-[15px] font-bold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                    {t.dashboard.todayRoutineTitle} ({formatDateBD(todayIso, language)})
+                  </h3>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => openAdd(todayIso)}
+                  disabled={missingTable}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>{t.common.add}</span>
+                </Button>
+              </div>
+              {todayTasksList.length === 0 ? (
+                <div className="px-5 py-6 text-center text-sm text-[#334155] dark:text-[#CBD5E1]">
+                  {t.dashboard.noTasksToday}
+                </div>
+              ) : (
+                <div className="divide-y divide-[#DDE4F0] dark:divide-[#273651]">
+                  {todayTasksList.map((task) => renderTaskRow(task))}
+                </div>
+              )}
+            </Card>
+          )}
         </div>
       )}
 
@@ -1049,7 +1159,7 @@ export function StudyPlannerModule() {
             </Field>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Field htmlFor="task-due" label={t.planner.dueDate}>
               <Input
                 id="task-due"
@@ -1066,7 +1176,37 @@ export function StudyPlannerModule() {
                 type="time"
                 disabled={saving}
                 value={form.startTime}
-                onChange={(e) => setForm({ ...form, startTime: e.target.value })}
+                onChange={(e) => {
+                  const nextStart = e.target.value;
+                  const calc = computeDurationMinutes(nextStart, form.endTime);
+                  setForm({
+                    ...form,
+                    startTime: nextStart,
+                    durationMinutes:
+                      calc && calc > 0 ? String(calc) : form.durationMinutes,
+                  });
+                }}
+              />
+            </Field>
+            <Field
+              htmlFor="task-end-time"
+              label={language === 'bn' ? 'শেষের সময়' : 'End Time'}
+            >
+              <Input
+                id="task-end-time"
+                type="time"
+                disabled={saving}
+                value={form.endTime}
+                onChange={(e) => {
+                  const nextEnd = e.target.value;
+                  const calc = computeDurationMinutes(form.startTime, nextEnd);
+                  setForm({
+                    ...form,
+                    endTime: nextEnd,
+                    durationMinutes:
+                      calc && calc > 0 ? String(calc) : form.durationMinutes,
+                  });
+                }}
               />
             </Field>
           </div>

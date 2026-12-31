@@ -67,6 +67,7 @@ export interface StudyTaskInput {
   routineType: StudyRoutineType;
   dueDate: string;
   startTime?: string;
+  endTime?: string;
   durationMinutes: number;
   priority: TaskPriority;
   status: StudyTaskStatus;
@@ -182,6 +183,7 @@ export interface Database {
           routine_type: string;
           due_date: string;
           start_time: string;
+          end_time: string;
           duration_minutes: number;
           priority: string;
           status: string;
@@ -199,6 +201,7 @@ export interface Database {
           routine_type?: string;
           due_date: string;
           start_time?: string;
+          end_time?: string;
           duration_minutes?: number;
           priority?: string;
           status?: string;
@@ -216,6 +219,7 @@ export interface Database {
           routine_type?: string;
           due_date?: string;
           start_time?: string;
+          end_time?: string;
           duration_minutes?: number;
           priority?: string;
           status?: string;
@@ -230,18 +234,24 @@ export interface Database {
         Row: {
           user_id: string;
           daily_target_minutes: number;
+          weekly_target_minutes: number;
+          subject_targets: Json;
           created_at: string;
           updated_at: string;
         };
         Insert: {
           user_id: string;
           daily_target_minutes?: number;
+          weekly_target_minutes?: number;
+          subject_targets?: Json;
           created_at?: string;
           updated_at?: string;
         };
         Update: {
           user_id?: string;
           daily_target_minutes?: number;
+          weekly_target_minutes?: number;
+          subject_targets?: Json;
           created_at?: string;
           updated_at?: string;
         };

@@ -276,7 +276,12 @@ export function ProgressReportModule() {
         )}
       </Card>
 
-      <SampleNotice hasSampleItems={true} />
+      <SampleNotice
+        hasSampleItems={
+          data.typingSessions.some((s) => s.origin === 'sample') ||
+          data.notes.some((n) => n.origin === 'sample')
+        }
+      />
     </div>
   );
 }

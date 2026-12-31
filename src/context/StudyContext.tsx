@@ -1,16 +1,17 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   DEFAULT_DAILY_TARGET_MINUTES,
+  DEFAULT_WEEKLY_TARGET_MINUTES,
   createUserStudyTask,
   deleteUserStudyTask,
-  fetchUserStudyTarget,
+  fetchUserStudySettings,
   fetchUserStudyTasks,
-  saveUserStudyTarget,
+  saveUserStudySettings,
   updateUserStudyTask,
   updateUserStudyTaskStatus,
   type StudyResult,
 } from '../services/studyPlannerService';
-import type { StudyTask, StudyTaskStatus } from '../types/career';
+import type { StudySettings, StudyTask, StudyTaskStatus } from '../types/career';
 import type { StudyTaskInput } from '../types/supabase';
 import { useApp } from './AppContext';
 import { useAuth } from './AuthContext';
@@ -18,15 +19,21 @@ import { useAuth } from './AuthContext';
 interface StudyContextValue {
   tasks: StudyTask[];
   dailyTargetMinutes: number;
+  weeklyTargetMinutes: number;
+  subjectTargets: Record<string, number>;
   isLoading: boolean;
   error: string | null;
   missingTable: boolean;
+  missingColumn: boolean;
   refreshStudy: () => Promise<void>;
   addTask: (input: StudyTaskInput) => Promise<StudyResult<StudyTask>>;
   editTask: (taskId: string, input: StudyTaskInput) => Promise<StudyResult<StudyTask>>;
   changeTaskStatus: (taskId: string, status: StudyTaskStatus) => Promise<StudyResult<StudyTask>>;
   removeTask: (taskId: string) => Promise<StudyResult<boolean>>;
   saveDailyTarget: (minutes: number) => Promise<StudyResult<number>>;
+  saveWeeklyTarget: (minutes: number) => Promise<StudyResult<number>>;
+  saveSubjectTarget: (subject: string, minutes: number) => Promise<StudyResult<StudySettings>>;
+  removeSubjectTarget: (subject: string) => Promise<StudyResult<StudySettings>>;
 }
 
 const StudyContext = createContext<StudyContextValue | null>(null);
@@ -47,16 +54,24 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
 
   const [tasks, setTasks] = useState<StudyTask[]>([]);
   const [dailyTargetMinutes, setDailyTargetMinutes] = useState<number>(DEFAULT_DAILY_TARGET_MINUTES);
+  const [weeklyTargetMinutes, setWeeklyTargetMinutes] = useState<number>(
+    DEFAULT_WEEKLY_TARGET_MINUTES,
+  );
+  const [subjectTargets, setSubjectTargets] = useState<Record<string, number>>({});
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [missingTable, setMissingTable] = useState<boolean>(false);
+  const [missingColumn, setMissingColumn] = useState<boolean>(false);
 
   const refreshStudy = useCallback(async () => {
     if (!user?.id || !isConfigured) {
       setTasks([]);
       setDailyTargetMinutes(DEFAULT_DAILY_TARGET_MINUTES);
+      setWeeklyTargetMinutes(DEFAULT_WEEKLY_TARGET_MINUTES);
+      setSubjectTargets({});
       setError(null);
       setMissingTable(false);
+      setMissingColumn(false);
       setIsLoading(false);
       return;
     }
@@ -64,27 +79,35 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(true);
     setError(null);
     setMissingTable(false);
+    setMissingColumn(false);
 
-    const [tasksRes, targetRes] = await Promise.all([
+    const [tasksRes, settingsRes] = await Promise.all([
       fetchUserStudyTasks(user.id, language),
-      fetchUserStudyTarget(user.id, language),
+      fetchUserStudySettings(user.id, language),
     ]);
 
     if (tasksRes.error) {
       setTasks([]);
       setError(tasksRes.error);
       setMissingTable(Boolean(tasksRes.missingTable));
+      setMissingColumn(Boolean(tasksRes.missingColumn));
     } else {
       setTasks(sortStudyTasks(tasksRes.data ?? []));
     }
 
-    if (targetRes.error) {
+    if (settingsRes.error) {
       if (!tasksRes.error) {
-        setError(targetRes.error);
-        setMissingTable(Boolean(targetRes.missingTable));
+        setError(settingsRes.error);
+        setMissingTable(Boolean(settingsRes.missingTable));
+        setMissingColumn(Boolean(settingsRes.missingColumn));
       }
-    } else if (typeof targetRes.data === 'number') {
-      setDailyTargetMinutes(targetRes.data);
+    } else if (settingsRes.data) {
+      setDailyTargetMinutes(settingsRes.data.dailyTargetMinutes);
+      setWeeklyTargetMinutes(settingsRes.data.weeklyTargetMinutes);
+      setSubjectTargets(settingsRes.data.subjectTargets);
+      if (settingsRes.missingColumn) {
+        setMissingColumn(true);
+      }
     }
 
     setIsLoading(false);
@@ -96,8 +119,11 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     } else {
       setTasks([]);
       setDailyTargetMinutes(DEFAULT_DAILY_TARGET_MINUTES);
+      setWeeklyTargetMinutes(DEFAULT_WEEKLY_TARGET_MINUTES);
+      setSubjectTargets({});
       setError(null);
       setMissingTable(false);
+      setMissingColumn(false);
       setIsLoading(false);
     }
   }, [user?.id, isConfigured, refreshStudy]);
@@ -198,41 +224,180 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
               : 'Please sign in before saving your daily target.',
         };
       }
-      const res = await saveUserStudyTarget(user.id, minutes, language);
-      if (res.data !== null) {
-        setDailyTargetMinutes(res.data);
+      const res = await saveUserStudySettings(
+        user.id,
+        {
+          dailyTargetMinutes: minutes,
+          weeklyTargetMinutes,
+          subjectTargets,
+        },
+        language,
+      );
+      if (res.data) {
+        setDailyTargetMinutes(res.data.dailyTargetMinutes);
+        setWeeklyTargetMinutes(res.data.weeklyTargetMinutes);
+        setSubjectTargets(res.data.subjectTargets);
+        setMissingColumn(false);
+        return { data: res.data.dailyTargetMinutes, error: null };
+      }
+      return {
+        data: null,
+        error: res.error,
+        missingTable: res.missingTable,
+        missingColumn: res.missingColumn,
+      };
+    },
+    [user?.id, language, weeklyTargetMinutes, subjectTargets],
+  );
+
+  const saveWeeklyTarget = useCallback(
+    async (minutes: number): Promise<StudyResult<number>> => {
+      if (!user?.id) {
+        return {
+          data: null,
+          error:
+            language === 'bn'
+              ? 'সাপ্তাহিক লক্ষ্য সংরক্ষণের আগে লগইন করুন।'
+              : 'Please sign in before saving your weekly target.',
+        };
+      }
+      const res = await saveUserStudySettings(
+        user.id,
+        {
+          dailyTargetMinutes,
+          weeklyTargetMinutes: minutes,
+          subjectTargets,
+        },
+        language,
+      );
+      if (res.data) {
+        setDailyTargetMinutes(res.data.dailyTargetMinutes);
+        setWeeklyTargetMinutes(res.data.weeklyTargetMinutes);
+        setSubjectTargets(res.data.subjectTargets);
+        setMissingColumn(false);
+        return { data: res.data.weeklyTargetMinutes, error: null };
+      }
+      return {
+        data: null,
+        error: res.error,
+        missingTable: res.missingTable,
+        missingColumn: res.missingColumn,
+      };
+    },
+    [user?.id, language, dailyTargetMinutes, subjectTargets],
+  );
+
+  const saveSubjectTarget = useCallback(
+    async (subject: string, minutes: number): Promise<StudyResult<StudySettings>> => {
+      if (!user?.id) {
+        return {
+          data: null,
+          error:
+            language === 'bn'
+              ? 'বিষয়ভিত্তিক লক্ষ্য সংরক্ষণের আগে লগইন করুন।'
+              : 'Please sign in before saving subject targets.',
+        };
+      }
+      const key = subject.trim();
+      if (!key) {
+        return {
+          data: null,
+          error: language === 'bn' ? 'বিষয়ের নাম লিখুন।' : 'Please enter a subject name.',
+        };
+      }
+      const clamped = Math.min(10080, Math.max(15, Math.round(Number(minutes) || 60)));
+      const nextMap = { ...subjectTargets, [key]: clamped };
+      const res = await saveUserStudySettings(
+        user.id,
+        {
+          dailyTargetMinutes,
+          weeklyTargetMinutes,
+          subjectTargets: nextMap,
+        },
+        language,
+      );
+      if (res.data) {
+        setSubjectTargets(res.data.subjectTargets);
+        setDailyTargetMinutes(res.data.dailyTargetMinutes);
+        setWeeklyTargetMinutes(res.data.weeklyTargetMinutes);
+        setMissingColumn(false);
       }
       return res;
     },
-    [user?.id, language],
+    [user?.id, language, dailyTargetMinutes, weeklyTargetMinutes, subjectTargets],
+  );
+
+  const removeSubjectTarget = useCallback(
+    async (subject: string): Promise<StudyResult<StudySettings>> => {
+      if (!user?.id) {
+        return {
+          data: null,
+          error:
+            language === 'bn'
+              ? 'লক্ষ্য মুছে ফেলার আগে লগইন করুন।'
+              : 'Please sign in before deleting a target.',
+        };
+      }
+      const nextMap = { ...subjectTargets };
+      delete nextMap[subject];
+      const res = await saveUserStudySettings(
+        user.id,
+        {
+          dailyTargetMinutes,
+          weeklyTargetMinutes,
+          subjectTargets: nextMap,
+        },
+        language,
+      );
+      if (res.data) {
+        setSubjectTargets(res.data.subjectTargets);
+        setDailyTargetMinutes(res.data.dailyTargetMinutes);
+        setWeeklyTargetMinutes(res.data.weeklyTargetMinutes);
+        setMissingColumn(false);
+      }
+      return res;
+    },
+    [user?.id, language, dailyTargetMinutes, weeklyTargetMinutes, subjectTargets],
   );
 
   const value = useMemo<StudyContextValue>(
     () => ({
       tasks,
       dailyTargetMinutes,
+      weeklyTargetMinutes,
+      subjectTargets,
       isLoading,
       error,
       missingTable,
+      missingColumn,
       refreshStudy,
       addTask,
       editTask,
       changeTaskStatus,
       removeTask,
       saveDailyTarget,
+      saveWeeklyTarget,
+      saveSubjectTarget,
+      removeSubjectTarget,
     }),
     [
       tasks,
       dailyTargetMinutes,
+      weeklyTargetMinutes,
+      subjectTargets,
       isLoading,
       error,
       missingTable,
+      missingColumn,
       refreshStudy,
       addTask,
       editTask,
       changeTaskStatus,
       removeTask,
       saveDailyTarget,
+      saveWeeklyTarget,
+      saveSubjectTarget,
+      removeSubjectTarget,
     ],
   );
 

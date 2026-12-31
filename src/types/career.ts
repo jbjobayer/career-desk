@@ -60,11 +60,18 @@ export interface StudyTask extends BaseRecord {
   routineType: StudyRoutineType;
   dueDate: string;
   startTime?: string;
+  endTime?: string;
   durationMinutes: number;
   priority: TaskPriority;
   status: StudyTaskStatus;
   completed: boolean;
   notes?: string;
+}
+
+export interface StudySettings {
+  dailyTargetMinutes: number;
+  weeklyTargetMinutes: number;
+  subjectTargets: Record<string, number>;
 }
 
 export interface TypingSession extends BaseRecord {
