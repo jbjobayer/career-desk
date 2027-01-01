@@ -202,3 +202,202 @@ export async function saveUserProfile(
     return { data: null, error: mapped.message, missingTable: mapped.missingTable };
   }
 }
+
+export const PRIMARY_AVATAR_BUCKET = 'profile-avatars';
+const FALLBACK_AVATAR_BUCKET = 'note-attachments';
+const AVATAR_SIGNED_URL_TTL = 60 * 60 * 24 * 7; // 7 days
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024; // 5 MB
+
+export interface AvatarUploadOutcome {
+  bucket: string;
+  storagePath: string;
+  signedUrl: string;
+}
+
+function isBucketMissingError(err: unknown): boolean {
+  const raw =
+    typeof err === 'object' && err !== null && 'message' in err
+      ? String((err as { message?: string }).message ?? '')
+      : err instanceof Error
+        ? err.message
+        : '';
+  const lower = raw.toLowerCase();
+  return lower.includes('bucket not found') || lower.includes('does not exist') || lower.includes('not found');
+}
+
+function isValidOwnedAvatarPath(userId: string, storagePath: string): boolean {
+  return (
+    Boolean(storagePath) &&
+    storagePath.startsWith(`${userId}/`) &&
+    (storagePath.includes('avatar') || storagePath.includes('profile-avatar'))
+  );
+}
+
+/**
+ * Generates a fresh signed URL for a previously uploaded private profile avatar.
+ */
+export async function resolveProfileAvatarUrl(
+  userId: string,
+  bucket: string | undefined,
+  storagePath: string | undefined,
+): Promise<string | undefined> {
+  if (!bucket || !storagePath || !isValidOwnedAvatarPath(userId, storagePath)) {
+    return undefined;
+  }
+  try {
+    const client = requireSupabaseClient('en');
+    const { data, error } = await client.storage
+      .from(bucket)
+      .createSignedUrl(storagePath, AVATAR_SIGNED_URL_TTL);
+    if (error || !data?.signedUrl) return undefined;
+    return data.signedUrl;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Uploads the cropped/resized profile avatar image to private Supabase Storage,
+ * links it to the user's Supabase Auth metadata + user_profiles row (if columns exist),
+ * and deletes the previous avatar file so unused files do not accumulate.
+ */
+export async function uploadProfileAvatar(
+  userId: string,
+  blob: Blob,
+  previous: { bucket?: string; storagePath?: string } | null,
+  language: Language,
+): Promise<ProfileResult<AvatarUploadOutcome>> {
+  try {
+    if (blob.size <= 0 || blob.size > MAX_AVATAR_BYTES) {
+      return {
+        data: null,
+        error:
+          language === 'bn'
+            ? 'ছবির ফাইল সাইজ ৫ মেগাবাইটের কম হতে হবে।'
+            : 'Profile image must be smaller than 5 MB.',
+      };
+    }
+
+    const mime = blob.type === 'image/png' || blob.type === 'image/webp' ? blob.type : 'image/jpeg';
+    const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+    const client = requireSupabaseClient(language);
+
+    const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const primaryPath = `${userId}/avatar-${uniqueSuffix}.${ext}`;
+    const fallbackPath = `${userId}/profile-avatars/avatar-${uniqueSuffix}.${ext}`;
+
+    let usedBucket = PRIMARY_AVATAR_BUCKET;
+    let uploadedPath = primaryPath;
+
+    const primaryUpload = await client.storage
+      .from(PRIMARY_AVATAR_BUCKET)
+      .upload(primaryPath, blob, { contentType: mime, upsert: false });
+
+    if (primaryUpload.error) {
+      if (!isBucketMissingError(primaryUpload.error)) {
+        return {
+          data: null,
+          error:
+            language === 'bn'
+              ? 'প্রোফাইল ছবি আপলোড করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
+              : 'Could not upload profile photo. Please try again.',
+        };
+      }
+
+      // Seamless fallback to already-provisioned private user storage bucket
+      const fallbackUpload = await client.storage
+        .from(FALLBACK_AVATAR_BUCKET)
+        .upload(fallbackPath, blob, { contentType: mime, upsert: false });
+
+      if (fallbackUpload.error) {
+        return {
+          data: null,
+          error:
+            language === 'bn'
+              ? 'Supabase Storage-এ ছবি সংরক্ষণ করা যায়নি। স্টোরেজ সেটআপ যাচাই করুন।'
+              : 'Could not save photo to Supabase Storage. Please check storage setup.',
+        };
+      }
+      usedBucket = FALLBACK_AVATAR_BUCKET;
+      uploadedPath = fallbackPath;
+    }
+
+    const { data: signedData, error: signedError } = await client.storage
+      .from(usedBucket)
+      .createSignedUrl(uploadedPath, AVATAR_SIGNED_URL_TTL);
+
+    if (signedError || !signedData?.signedUrl) {
+      await client.storage.from(usedBucket).remove([uploadedPath]).catch(() => {});
+      return {
+        data: null,
+        error:
+          language === 'bn'
+            ? 'ছবির লিংক তৈরি করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
+            : 'Could not generate image link. Please try again.',
+      };
+    }
+
+    const signedUrl = signedData.signedUrl;
+
+    // Link avatar reference to Supabase Auth user metadata (triggers live auth state update across the app)
+    const { error: authUpdateErr } = await client.auth.updateUser({
+      data: {
+        avatar_bucket: usedBucket,
+        avatar_path: uploadedPath,
+        avatar_url: signedUrl,
+      },
+    });
+
+    if (authUpdateErr) {
+      await client.storage.from(usedBucket).remove([uploadedPath]).catch(() => {});
+      return {
+        data: null,
+        error:
+          language === 'bn'
+            ? 'প্রোফাইলের সঙ্গে নতুন ছবি যুক্ত করা যায়নি। আবার চেষ্টা করুন।'
+            : 'Failed to link new photo to your profile. Please retry.',
+      };
+    }
+
+    // Best-effort sync to public.user_profiles if avatar columns exist
+    try {
+      await client
+        .from('user_profiles')
+        .update({ avatar_bucket: usedBucket, avatar_path: uploadedPath })
+        .eq('id', userId);
+    } catch {
+      // Non-fatal if migration columns are not applied yet
+    }
+
+    // Clean up previous avatar file if it lived in user's owned folder
+    if (
+      previous?.bucket &&
+      previous?.storagePath &&
+      isValidOwnedAvatarPath(userId, previous.storagePath) &&
+      (previous.bucket !== usedBucket || previous.storagePath !== uploadedPath)
+    ) {
+      await client.storage
+        .from(previous.bucket)
+        .remove([previous.storagePath])
+        .catch(() => {});
+    }
+
+    return {
+      data: {
+        bucket: usedBucket,
+        storagePath: uploadedPath,
+        signedUrl,
+      },
+      error: null,
+    };
+  } catch {
+    return {
+      data: null,
+      error:
+        language === 'bn'
+          ? 'প্রোফাইল ছবি পরিবর্তনের সময় সমস্যা হয়েছে। আবার চেষ্টা করুন।'
+          : 'An error occurred while updating your profile photo. Please try again.',
+    };
+  }
+}
+

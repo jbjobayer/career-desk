@@ -15,7 +15,9 @@ import {
 } from '../services/supabaseAuthService';
 import {
   fetchUserProfile,
+  resolveProfileAvatarUrl,
   saveUserProfile,
+  uploadProfileAvatar,
   type ProfileResult,
 } from '../services/userProfileService';
 import type { UserProfileInput, UserProfileRow } from '../types/supabase';
@@ -34,6 +36,7 @@ interface AuthContextValue {
   profileError: string | null;
   profileMissingTable: boolean;
   displayName: string;
+  avatarUrl: string | undefined;
   signIn: (email: string, password: string) => Promise<AuthActionResult<{ session: Session | null; user: User | null }>>;
   signUp: (
     fullName: string,
@@ -45,6 +48,7 @@ interface AuthContextValue {
   updatePassword: (newPassword: string) => Promise<AuthActionResult>;
   refreshProfile: () => Promise<void>;
   updateProfile: (input: UserProfileInput) => Promise<ProfileResult<UserProfileRow>>;
+  uploadAvatar: (blob: Blob) => Promise<ProfileResult<string>>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -60,6 +64,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isProfileLoading, setIsProfileLoading] = useState<boolean>(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileMissingTable, setProfileMissingTable] = useState<boolean>(false);
+  const [resolvedAvatarUrl, setResolvedAvatarUrl] = useState<string | undefined>(undefined);
 
   const configError = useMemo(() => getSupabaseConfigMessage(language), [language]);
 
@@ -99,6 +104,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setProfile(null);
         setProfileError(null);
         setProfileMissingTable(false);
+        setResolvedAvatarUrl(undefined);
       }
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
@@ -143,8 +149,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setProfileError(null);
       setProfileMissingTable(false);
       setIsProfileLoading(false);
+      setResolvedAvatarUrl(undefined);
     }
   }, [user?.id, refreshProfile]);
+
+  // Refresh signed URL when user has private avatar storage metadata
+  useEffect(() => {
+    let active = true;
+    const metaBucket =
+      typeof user?.user_metadata?.avatar_bucket === 'string'
+        ? user.user_metadata.avatar_bucket
+        : undefined;
+    const metaPath =
+      typeof user?.user_metadata?.avatar_path === 'string'
+        ? user.user_metadata.avatar_path
+        : undefined;
+    const fallbackUrl =
+      typeof user?.user_metadata?.avatar_url === 'string'
+        ? user.user_metadata.avatar_url
+        : typeof user?.user_metadata?.picture === 'string'
+          ? user.user_metadata.picture
+          : undefined;
+
+    if (!user?.id) {
+      setResolvedAvatarUrl(undefined);
+      return;
+    }
+
+    if (metaBucket && metaPath) {
+      setResolvedAvatarUrl((prev) => prev ?? fallbackUrl);
+      void resolveProfileAvatarUrl(user.id, metaBucket, metaPath).then((freshUrl) => {
+        if (active && freshUrl) {
+          setResolvedAvatarUrl(freshUrl);
+        }
+      });
+    } else {
+      setResolvedAvatarUrl(fallbackUrl);
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [
+    user?.id,
+    user?.user_metadata?.avatar_bucket,
+    user?.user_metadata?.avatar_path,
+    user?.user_metadata?.avatar_url,
+    user?.user_metadata?.picture,
+  ]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
@@ -217,6 +269,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [user, language],
   );
 
+  const uploadAvatar = useCallback(
+    async (blob: Blob): Promise<ProfileResult<string>> => {
+      if (!user) {
+        return {
+          data: null,
+          error:
+            language === 'bn'
+              ? 'ছবি পরিবর্তনের জন্য আগে লগইন করুন।'
+              : 'Please sign in before updating your profile photo.',
+        };
+      }
+      const prevBucket =
+        typeof user.user_metadata?.avatar_bucket === 'string'
+          ? user.user_metadata.avatar_bucket
+          : profile?.avatar_bucket;
+      const prevPath =
+        typeof user.user_metadata?.avatar_path === 'string'
+          ? user.user_metadata.avatar_path
+          : profile?.avatar_path;
+
+      const result = await uploadProfileAvatar(
+        user.id,
+        blob,
+        prevBucket && prevPath ? { bucket: prevBucket, storagePath: prevPath } : null,
+        language,
+      );
+
+      if (result.error || !result.data) {
+        return { data: null, error: result.error ?? 'Upload failed' };
+      }
+
+      setResolvedAvatarUrl(result.data.signedUrl);
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              avatar_bucket: result.data!.bucket,
+              avatar_path: result.data!.storagePath,
+            }
+          : prev,
+      );
+      return { data: result.data.signedUrl, error: null };
+    },
+    [user, profile?.avatar_bucket, profile?.avatar_path, language],
+  );
+
   const displayName = useMemo(() => {
     if (profile?.full_name.trim()) return profile.full_name.trim();
     const metaName =
@@ -242,6 +340,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       profileError,
       profileMissingTable,
       displayName,
+      avatarUrl: resolvedAvatarUrl,
       signIn,
       signUp,
       signOut,
@@ -249,6 +348,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       updatePassword,
       refreshProfile,
       updateProfile,
+      uploadAvatar,
     }),
     [
       configError,
@@ -262,6 +362,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       profileError,
       profileMissingTable,
       displayName,
+      resolvedAvatarUrl,
       signIn,
       signUp,
       signOut,
@@ -269,6 +370,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       updatePassword,
       refreshProfile,
       updateProfile,
+      uploadAvatar,
     ],
   );
 

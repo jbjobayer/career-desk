@@ -31,6 +31,8 @@ export interface UserProfileRow {
   education: EducationEntry[];
   address: string;
   career_targets: string;
+  avatar_bucket?: string;
+  avatar_path?: string;
   created_at: string;
   updated_at: string;
 }
@@ -87,6 +89,8 @@ export interface Database {
           education: Json;
           address: string;
           career_targets: string;
+          avatar_bucket?: string;
+          avatar_path?: string;
           created_at: string;
           updated_at: string;
         };
@@ -99,6 +103,8 @@ export interface Database {
           education?: Json;
           address?: string;
           career_targets?: string;
+          avatar_bucket?: string;
+          avatar_path?: string;
           created_at?: string;
           updated_at?: string;
         };
@@ -111,6 +117,8 @@ export interface Database {
           education?: Json;
           address?: string;
           career_targets?: string;
+          avatar_bucket?: string;
+          avatar_path?: string;
           created_at?: string;
           updated_at?: string;
         };

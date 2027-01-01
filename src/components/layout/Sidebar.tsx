@@ -22,7 +22,7 @@ export function Sidebar({ mobile = false, onNavigate }: SidebarProps) {
     sidebarCollapsed,
     toggleSidebarCollapsed,
   } = useApp();
-  const { displayName, user, signOut } = useAuth();
+  const { displayName, user, avatarUrl, signOut } = useAuth();
   const authT = AUTH_TRANSLATIONS[language];
 
   const collapsed = !mobile && sidebarCollapsed;
@@ -143,7 +143,7 @@ export function Sidebar({ mobile = false, onNavigate }: SidebarProps) {
             collapsed ? 'justify-center' : ''
           }`}
         >
-          <Avatar name={displayName} size="sm" />
+          <Avatar src={avatarUrl} name={displayName} size="sm" />
           {!collapsed && (
             <div className="min-w-0 flex-1">
               <div className="text-[13.5px] font-semibold text-[#0F172A] dark:text-[#F8FAFC] leading-[1.45] truncate">

@@ -75,7 +75,7 @@ export function TopBar() {
     setMobileMenuOpen,
     data,
   } = useApp();
-  const { user, displayName } = useAuth();
+  const { displayName, avatarUrl } = useAuth();
   const { jobs } = useJobs();
   const { tasks } = useStudy();
 
@@ -86,13 +86,6 @@ export function TopBar() {
   const isDashboard = activeModule === 'dashboard';
   const todayIso = getTodayIsoDate();
   const activeTheme = MODULE_THEMES[activeModule];
-
-  const avatarUrl =
-    typeof user?.user_metadata?.avatar_url === 'string'
-      ? user.user_metadata.avatar_url
-      : typeof user?.user_metadata?.picture === 'string'
-        ? user.user_metadata.picture
-        : undefined;
 
   useEffect(() => {
     if (!notifOpen) return;

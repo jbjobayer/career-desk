@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  Camera,
   CheckCircle2,
   Database,
   GraduationCap,
@@ -21,6 +22,7 @@ import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Field, Input, Textarea } from '../ui/Input';
 import { Avatar } from '../ui/Avatar';
+import { ProfileAvatarModal } from '../profile/ProfileAvatarModal';
 
 function createEmptyEducation(): EducationEntry {
   return {
@@ -41,8 +43,10 @@ export function ProfileModule() {
     profileError,
     profileMissingTable,
     displayName,
+    avatarUrl,
     refreshProfile,
     updateProfile,
+    uploadAvatar,
     signOut,
   } = useAuth();
 
@@ -60,6 +64,10 @@ export function ProfileModule() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+
+  const [avatarModalOpen, setAvatarModalOpen] = useState(false);
+  const [avatarSuccess, setAvatarSuccess] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
 
   const accountEmail = user?.email ?? profile?.email ?? '';
 
@@ -168,10 +176,32 @@ export function ProfileModule() {
       />
 
       {/* Profile identity summary */}
-      <Card>
+      <Card className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
-            <Avatar name={displayName} size="lg" />
+            <button
+              type="button"
+              onClick={() => {
+                setAvatarError(null);
+                setAvatarModalOpen(true);
+              }}
+              aria-label={language === 'bn' ? 'প্রোফাইল ছবি পরিবর্তন করুন' : 'Change profile photo'}
+              title={language === 'bn' ? 'প্রোফাইল ছবি পরিবর্তন করুন' : 'Change profile photo'}
+              className="relative rounded-full group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] shrink-0 self-start sm:self-center"
+            >
+              <Avatar
+                src={avatarUrl}
+                name={displayName}
+                size="lg"
+                className="ring-2 ring-transparent group-hover:ring-[#2563EB]/40 transition-all"
+              />
+              <span
+                aria-hidden="true"
+                className="absolute -bottom-0.5 -right-0.5 h-7 w-7 rounded-full bg-[#2563EB] text-white border-2 border-white dark:border-[#121B2E] shadow-sm flex items-center justify-center group-hover:scale-105 transition-transform"
+              >
+                <Camera className="h-3.5 w-3.5" />
+              </span>
+            </button>
             <div className="min-w-0 space-y-1.5">
               <h2 className="text-xl font-bold text-[#0F172A] dark:text-[#F8FAFC] leading-[1.45] break-words">
                 {displayName}
@@ -198,6 +228,26 @@ export function ProfileModule() {
             )}
           </div>
         </div>
+
+        {avatarSuccess && (
+          <div
+            role="status"
+            className="rounded-xl border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/35 px-3.5 py-2.5 text-[13px] font-medium text-emerald-950 dark:text-emerald-100 flex items-center gap-2"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <span>{avatarSuccess}</span>
+          </div>
+        )}
+
+        {avatarError && (
+          <div
+            role="alert"
+            className="rounded-xl border border-rose-300 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-950/35 px-3.5 py-2.5 text-[13px] font-medium text-rose-900 dark:text-rose-100 flex items-center gap-2"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+            <span>{avatarError}</span>
+          </div>
+        )}
       </Card>
 
       {/* Loading State */}
@@ -459,6 +509,29 @@ export function ProfileModule() {
           </form>
         </>
       )}
+
+      <ProfileAvatarModal
+        open={avatarModalOpen}
+        currentAvatarUrl={avatarUrl}
+        displayName={displayName}
+        onClose={() => setAvatarModalOpen(false)}
+        onConfirmUpload={async (blob) => {
+          setAvatarError(null);
+          setAvatarSuccess(null);
+          const result = await uploadAvatar(blob);
+          if (result.error) {
+            setAvatarError(result.error);
+            return { error: result.error };
+          }
+          setAvatarSuccess(
+            language === 'bn'
+              ? 'প্রোফাইল ছবি সফলভাবে আপডেট করা হয়েছে!'
+              : 'Profile photo updated successfully!',
+          );
+          window.setTimeout(() => setAvatarSuccess(null), 4500);
+          return { error: null };
+        }}
+      />
     </div>
   );
 }
