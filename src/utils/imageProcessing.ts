@@ -660,7 +660,7 @@ export function addWatermarkToCanvas(
   ctx.save();
   ctx.globalAlpha = Math.max(0.05, Math.min(1, opts.opacity));
   ctx.fillStyle = opts.color;
-  ctx.font = `700 ${Math.max(12, opts.fontSize)}px "Hind Siliguri", "Plus Jakarta Sans", sans-serif`;
+  ctx.font = `700 ${Math.max(12, opts.fontSize)}px "Noto Serif Bengali", "Noto Serif", "SolaimanLipi", serif`;
 
   if (opts.mode === 'bottom-right') {
     ctx.textAlign = 'right';
@@ -781,7 +781,7 @@ export function renderStyledTextCardCanvas(
 ): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d')!;
-  const fontFamily = '"Hind Siliguri", "Noto Sans Bengali", "Plus Jakarta Sans", sans-serif';
+  const fontFamily = '"Noto Serif Bengali", "Noto Serif", "SolaimanLipi", serif';
   ctx.font = `500 ${opts.fontSize}px ${fontFamily}`;
 
   const maxW = opts.width - opts.padding * 2;

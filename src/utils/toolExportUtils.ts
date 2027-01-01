@@ -144,7 +144,7 @@ export async function renderUnicodeTextToPdf(
   const fontSize = options.fontSize ?? 24;
   const lineHeight = Math.round(fontSize * (options.lineHeight ?? 1.62));
   const contentWidth = pageWidthPx - marginX * 2;
-  const fontFamily = '"Hind Siliguri", "Noto Sans Bengali", "Plus Jakarta Sans", system-ui, sans-serif';
+  const fontFamily = '"Noto Serif Bengali", "Noto Serif", "SolaimanLipi", system-ui, serif';
 
   const measureCanvas = document.createElement('canvas');
   measureCanvas.width = pageWidthPx;
@@ -280,7 +280,7 @@ export async function renderStructuredDocumentToPdf(opts: {
   const marginX = 92;
   const marginTop = 90;
   const marginBottom = 94;
-  const fontFamily = '"Hind Siliguri", "Noto Sans Bengali", "Plus Jakarta Sans", system-ui, sans-serif';
+  const fontFamily = '"Noto Serif Bengali", "Noto Serif", "SolaimanLipi", system-ui, serif';
 
   let photoImg: HTMLImageElement | null = null;
   if (opts.photoDataUrl) {

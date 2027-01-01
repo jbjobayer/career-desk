@@ -3,8 +3,9 @@
 
 @layer base {
   :root {
-    --font-sans: "Plus Jakarta Sans", "Hind Siliguri", "Noto Sans Bengali", ui-sans-serif, system-ui, sans-serif;
-    --font-mono: "JetBrains Mono", "Hind Siliguri", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-sans: "Noto Serif", "Noto Serif Bengali", "SolaimanLipi", ui-serif, Georgia, serif;
+    --font-serif: "Noto Serif", "Noto Serif Bengali", "SolaimanLipi", ui-serif, Georgia, serif;
+    --font-mono: "JetBrains Mono", "Noto Serif Bengali", ui-monospace, SFMono-Regular, Menlo, monospace;
 
     --bg-canvas: #f6f8fc;
     --bg-surface: #ffffff;
@@ -53,8 +54,9 @@
   }
 
   html[lang="bn"] {
-    --font-sans: "Hind Siliguri", "Noto Sans Bengali", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-    --font-mono: "JetBrains Mono", "Hind Siliguri", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-sans: "Noto Serif Bengali", "Noto Serif", "SolaimanLipi", ui-serif, Georgia, serif;
+    --font-serif: "Noto Serif Bengali", "Noto Serif", "SolaimanLipi", ui-serif, Georgia, serif;
+    --font-mono: "JetBrains Mono", "Noto Serif Bengali", ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 
   body {
@@ -67,7 +69,7 @@
 
   html[lang="bn"] body {
     line-height: 1.68;
-    letter-spacing: 0.004em;
+    letter-spacing: normal;
   }
 
   code, pre, .font-mono {
