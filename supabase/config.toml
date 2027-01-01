@@ -1,0 +1,5 @@
+[functions.job-circular-processor]
+verify_jwt = false
+
+[functions.job-collector-cron]
+verify_jwt = false
