@@ -1,15 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Camera,
   CheckCircle2,
-  Database,
   GraduationCap,
   Loader2,
   LogOut,
   Plus,
   RefreshCw,
-  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -69,30 +67,70 @@ export function ProfileModule() {
   const [avatarSuccess, setAvatarSuccess] = useState<string | null>(null);
   const [avatarError, setAvatarError] = useState<string | null>(null);
 
+  const lastSavedSnapshotRef = useRef<string | null>(null);
+
   const accountEmail = user?.email ?? profile?.email ?? '';
+
+  const buildSnapshot = useCallback(
+    (vals: {
+      fullName: string;
+      dateOfBirth: string;
+      phone: string;
+      address: string;
+      careerTargets: string;
+      education: EducationEntry[];
+    }) =>
+      JSON.stringify({
+        fullName: vals.fullName.trim(),
+        dateOfBirth: vals.dateOfBirth.trim(),
+        phone: vals.phone.trim(),
+        address: vals.address.trim(),
+        careerTargets: vals.careerTargets.trim(),
+        education: vals.education,
+      }),
+    [],
+  );
 
   // Hydrate form from real Supabase user_profiles row
   useEffect(() => {
     if (profile) {
-      setFullName(profile.full_name || '');
-      setDateOfBirth(profile.date_of_birth ?? '');
-      setPhone(profile.phone || '');
-      setAddress(profile.address || '');
-      setCareerTargets(profile.career_targets || '');
-      setEducation(profile.education ?? []);
+      const next = {
+        fullName: profile.full_name || '',
+        dateOfBirth: profile.date_of_birth ?? '',
+        phone: profile.phone || '',
+        address: profile.address || '',
+        careerTargets: profile.career_targets || '',
+        education: profile.education ?? [],
+      };
+      setFullName(next.fullName);
+      setDateOfBirth(next.dateOfBirth);
+      setPhone(next.phone);
+      setAddress(next.address);
+      setCareerTargets(next.careerTargets);
+      setEducation(next.education);
+      lastSavedSnapshotRef.current = buildSnapshot(next);
     } else if (user) {
       const metaName =
         typeof user.user_metadata?.full_name === 'string'
           ? user.user_metadata.full_name
           : '';
-      setFullName(metaName);
+      const next = {
+        fullName: metaName,
+        dateOfBirth: '',
+        phone: '',
+        address: '',
+        careerTargets: '',
+        education: [] as EducationEntry[],
+      };
+      setFullName(next.fullName);
       setDateOfBirth('');
       setPhone('');
       setAddress('');
       setCareerTargets('');
       setEducation([]);
+      lastSavedSnapshotRef.current = buildSnapshot(next);
     }
-  }, [profile, user]);
+  }, [profile, user, buildSnapshot]);
 
   const handleEducationChange = (
     id: string,
@@ -112,34 +150,105 @@ export function ProfileModule() {
     setEducation((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaveError(null);
-    setSaveSuccess(null);
+  const persistProfileChanges = useCallback(
+    async (showSuccessBanner: boolean) => {
+      if (!fullName.trim()) {
+        if (showSuccessBanner) {
+          setSaveError(authT.validation.fullNameRequired);
+        }
+        return;
+      }
 
-    if (!fullName.trim()) {
-      setSaveError(authT.validation.fullNameRequired);
-      return;
-    }
+      setSaveError(null);
+      if (showSuccessBanner) {
+        setSaving(true);
+      }
+      const snapshot = buildSnapshot({
+        fullName,
+        dateOfBirth,
+        phone,
+        address,
+        careerTargets,
+        education,
+      });
 
-    setSaving(true);
-    const result = await updateProfile({
-      full_name: fullName.trim(),
-      date_of_birth: dateOfBirth.trim() ? dateOfBirth.trim() : null,
-      phone: phone.trim(),
-      email: accountEmail,
-      address: address.trim(),
-      career_targets: careerTargets.trim(),
+      const result = await updateProfile({
+        full_name: fullName.trim(),
+        date_of_birth: dateOfBirth.trim() ? dateOfBirth.trim() : null,
+        phone: phone.trim(),
+        email: accountEmail,
+        address: address.trim(),
+        career_targets: careerTargets.trim(),
+        education,
+      });
+      if (showSuccessBanner) {
+        setSaving(false);
+      }
+
+      if (result.error) {
+        setSaveError(result.error);
+      } else {
+        lastSavedSnapshotRef.current = snapshot;
+        if (showSuccessBanner) {
+          setSaveSuccess(pt.savedSuccess);
+          window.setTimeout(() => setSaveSuccess(null), 4000);
+        }
+      }
+    },
+    [
+      accountEmail,
+      address,
+      authT.validation.fullNameRequired,
+      buildSnapshot,
+      careerTargets,
+      dateOfBirth,
+      education,
+      fullName,
+      phone,
+      pt.savedSuccess,
+      updateProfile,
+    ],
+  );
+
+  // Silent debounced auto-save when user edits profile fields
+  useEffect(() => {
+    if (isProfileLoading || profileMissingTable || !user) return;
+    if (lastSavedSnapshotRef.current === null) return;
+
+    const currentSnapshot = buildSnapshot({
+      fullName,
+      dateOfBirth,
+      phone,
+      address,
+      careerTargets,
       education,
     });
-    setSaving(false);
+    if (currentSnapshot === lastSavedSnapshotRef.current) return;
+    if (!fullName.trim()) return;
 
-    if (result.error) {
-      setSaveError(result.error);
-    } else {
-      setSaveSuccess(pt.savedSuccess);
-      window.setTimeout(() => setSaveSuccess(null), 4000);
-    }
+    const timer = window.setTimeout(() => {
+      void persistProfileChanges(false);
+    }, 850);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    address,
+    buildSnapshot,
+    careerTargets,
+    dateOfBirth,
+    education,
+    fullName,
+    isProfileLoading,
+    persistProfileChanges,
+    phone,
+    profileMissingTable,
+    user,
+  ]);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaveSuccess(null);
+    await persistProfileChanges(true);
   };
 
   const handleSignOut = async () => {
@@ -158,21 +267,6 @@ export function ProfileModule() {
         moduleId="profile"
         title={t.modules.profile.title}
         subtitle={t.modules.profile.subtitle}
-        action={
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={handleSignOut}
-            disabled={signingOut}
-          >
-            {signingOut ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <LogOut className="h-4 w-4" />
-            )}
-            <span>{signingOut ? authT.loggingOut : authT.logoutBtn}</span>
-          </Button>
-        }
       />
 
       {/* Profile identity summary */}
@@ -216,17 +310,13 @@ export function ProfileModule() {
             </div>
           </div>
 
-          <div className="flex flex-col sm:items-end gap-1.5 shrink-0">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30">
-              <Database className="h-3.5 w-3.5" />
-              <span>{pt.supabaseConnectedBadge}</span>
-            </span>
-            {updatedDateLabel && (
+          {updatedDateLabel && (
+            <div className="flex flex-col sm:items-end gap-1 shrink-0">
               <span className="text-xs text-[#475569] dark:text-[#94A3B8]">
                 {pt.lastUpdated}: {updatedDateLabel}
               </span>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {avatarSuccess && (
@@ -397,22 +487,6 @@ export function ProfileModule() {
                   disabled={saving}
                 />
               </Field>
-
-              <div className="pt-3 border-t border-[#DDE4F0] dark:border-[#273651] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-start gap-2 text-xs text-[#475569] dark:text-[#94A3B8] leading-[1.55]">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                  <span>{pt.accountSecurityNote}</span>
-                </div>
-                <Button
-                  variant="primary"
-                  type="submit"
-                  disabled={saving || profileMissingTable}
-                  className="shrink-0"
-                >
-                  {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                  <span>{saving ? pt.saving : t.profile.saveProfile}</span>
-                </Button>
-              </div>
             </Card>
 
             {/* Editable education entries */}
@@ -509,6 +583,27 @@ export function ProfileModule() {
           </form>
         </>
       )}
+
+      {/* Bottom Logout Action */}
+      <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <span className="text-[13.5px] font-medium text-[#475569] dark:text-[#94A3B8]">
+          {pt.signOutAccount}
+        </span>
+        <Button
+          variant="danger"
+          size="md"
+          onClick={handleSignOut}
+          disabled={signingOut}
+          className="w-full sm:w-auto shrink-0"
+        >
+          {signingOut ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <LogOut className="h-4 w-4" />
+          )}
+          <span>{signingOut ? authT.loggingOut : authT.logoutBtn}</span>
+        </Button>
+      </Card>
 
       <ProfileAvatarModal
         open={avatarModalOpen}
