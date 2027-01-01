@@ -13,6 +13,12 @@ import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { useJobs } from '../../context/JobsContext';
 import { useStudy } from '../../context/StudyContext';
+import {
+  fetchJobNotificationPrefs,
+  fetchUserJobNotifications,
+  markJobNotificationRead,
+} from '../../services/jobCollectorService';
+import type { JobNotification } from '../../types/career';
 import type { ModuleId } from '../../types/navigation';
 import {
   formatDateBD,
@@ -29,9 +35,10 @@ import { PWAInstallButton } from '../pwa/PWAInstallButton';
 interface NotificationItem {
   id: string;
   targetModule: ModuleId;
-  kind: 'deadline' | 'study' | 'reminder';
+  kind: 'deadline' | 'study' | 'reminder' | 'circular';
   title: string;
   meta: string;
+  rawJobNotifId?: string;
 }
 
 export function TopBar() {
@@ -46,11 +53,12 @@ export function TopBar() {
     setMobileMenuOpen,
     data,
   } = useApp();
-  const { displayName, avatarUrl } = useAuth();
+  const { user, displayName, avatarUrl } = useAuth();
   const { jobs } = useJobs();
   const { tasks } = useStudy();
 
   const [notifOpen, setNotifOpen] = useState(false);
+  const [jobCircularAlerts, setJobCircularAlerts] = useState<JobNotification[]>([]);
   const notifRef = useRef<HTMLDivElement | null>(null);
 
   const isBn = language === 'bn';
@@ -76,9 +84,36 @@ export function TopBar() {
     };
   }, [notifOpen]);
 
-  // Real live notifications derived from existing Jobs, Study Planner, and Calendar Reminders
+  useEffect(() => {
+    if (!user?.id) {
+      setJobCircularAlerts([]);
+      return;
+    }
+    let cancelled = false;
+    void fetchJobNotificationPrefs(user.id, language).then((prefs) =>
+      fetchUserJobNotifications(user.id, prefs).then((alerts) => {
+        if (!cancelled) setJobCircularAlerts(alerts.filter((a) => !a.isRead).slice(0, 4));
+      }),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, language]);
+
+  // Real live notifications derived from existing Jobs, Study Planner, Calendar Reminders, and Automatic Circular Alerts
   const notifications = useMemo<NotificationItem[]>(() => {
     const list: NotificationItem[] = [];
+
+    for (const circAlert of jobCircularAlerts) {
+      list.push({
+        id: `circ-alert-${circAlert.id}`,
+        targetModule: 'jobs',
+        kind: 'circular',
+        title: circAlert.title,
+        meta: circAlert.message || (isBn ? 'নতুন চাকরির সার্কুলার' : 'New job circular'),
+        rawJobNotifId: circAlert.id,
+      });
+    }
 
     for (const job of jobs) {
       if (job.stage === 'rejected' || job.stage === 'selected') continue;
@@ -121,8 +156,8 @@ export function TopBar() {
       }
     }
 
-    return list.slice(0, 8);
-  }, [jobs, tasks, data.reminders, todayIso, language, isBn, t.reminderTypes]);
+    return list.slice(0, 10);
+  }, [jobCircularAlerts, jobs, tasks, data.reminders, todayIso, language, isBn, t.reminderTypes]);
 
   const toggleLanguage = () => setLanguage(language === 'en' ? 'bn' : 'en');
   const toggleTheme = () => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
@@ -152,19 +187,29 @@ export function TopBar() {
                 ? CalendarClock
                 : item.kind === 'study'
                   ? BookOpenCheck
-                  : CalendarDays;
+                  : item.kind === 'circular'
+                    ? Bell
+                    : CalendarDays;
             const tintClass =
               item.kind === 'deadline'
                 ? 'bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-400'
                 : item.kind === 'study'
                   ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
-                  : 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400';
+                  : item.kind === 'circular'
+                    ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400'
+                    : 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400';
 
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => {
+                  if (item.rawJobNotifId && user?.id) {
+                    void markJobNotificationRead(user.id, item.rawJobNotifId);
+                    setJobCircularAlerts((prev) =>
+                      prev.filter((a) => a.id !== item.rawJobNotifId),
+                    );
+                  }
                   setActiveModule(item.targetModule);
                   setNotifOpen(false);
                 }}

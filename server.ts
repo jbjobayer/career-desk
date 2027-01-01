@@ -5,6 +5,10 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI } from '@google/genai';
 import { createClient } from '@supabase/supabase-js';
+import {
+  createJobCollectorRouter,
+  startBackgroundJobCollectorScheduler,
+} from './server/jobCollectorRoutes';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -149,10 +153,11 @@ async function verifyCallerIfSupabaseConfigured(
   res: Response,
   next: NextFunction,
 ): Promise<void> {
-  const supabaseUrl = (process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '').trim();
+  const supabaseUrl = (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '').trim();
   const supabaseAnonKey = (
-    process.env.VITE_SUPABASE_ANON_KEY ??
-    process.env.SUPABASE_ANON_KEY ??
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
     ''
   ).trim();
 
@@ -642,6 +647,9 @@ async function startServer() {
     }
   });
 
+  // Automatic Job Circular Collection Backend API Routes
+  app.use('/api/jobs/collector', createJobCollectorRouter());
+
   // Unknown API route handler
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found.' });
@@ -666,6 +674,7 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Career Desk server running on http://localhost:${PORT}`);
+    startBackgroundJobCollectorScheduler();
   });
 }
 

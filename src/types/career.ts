@@ -401,3 +401,210 @@ export interface CareerWorkspaceData {
   chatMessages: ChatMessage[];
   profile: UserProfile;
 }
+
+export type CircularCategory =
+  | 'government'
+  | 'bank'
+  | 'private'
+  | 'teacher'
+  | 'university'
+  | 'ngo'
+  | 'defense'
+  | 'other';
+
+export type CircularVerificationStatus =
+  | 'verified'
+  | 'needs_review'
+  | 'rejected'
+  | 'published'
+  | 'expired';
+
+export type JobSourceSector = 'government' | 'private';
+export type JobSourceType = 'api' | 'rss' | 'sitemap' | 'public_html';
+export type JobSourcePriorityTier = 'priority_govt' | 'govt' | 'private';
+export type JobScanStatus = 'idle' | 'running' | 'success' | 'partial' | 'blocked' | 'failed';
+
+export type JobNotificationType =
+  | 'new_government'
+  | 'new_bank'
+  | 'new_private'
+  | 'deadline_soon'
+  | 'revised_circular'
+  | 'exam_date';
+
+export interface JobSource {
+  id: string;
+  name: string;
+  nameBn: string;
+  sector: JobSourceSector;
+  sourceGroup: string;
+  categoryHint: CircularCategory;
+  baseUrl: string;
+  feedUrl: string;
+  sourceType: JobSourceType;
+  priorityTier: JobSourcePriorityTier;
+  scanIntervalMinutes: number;
+  adapterKey: string;
+  respectRobotsTxt: boolean;
+  isOfficialSource: boolean;
+  isActive: boolean;
+  lastScanAt: string | null;
+  nextScanAt: string;
+  lastStatus: JobScanStatus;
+  lastError: string;
+  consecutiveFailures: number;
+  config: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface JobSourceScanLog {
+  id: string;
+  sourceId: string;
+  startedAt: string;
+  finishedAt: string | null;
+  status: Exclude<JobScanStatus, 'idle'>;
+  triggerType: 'scheduled' | 'manual' | 'edge_cron';
+  itemsFound: number;
+  newCirculars: number;
+  duplicatesFound: number;
+  revisedFound: number;
+  httpStatus: number | null;
+  robotsAllowed: boolean;
+  errorMessage: string;
+  details: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface CircularVerificationNotes {
+  organization_verified?: boolean;
+  post_vacancy_consistent?: boolean;
+  deadline_valid?: boolean;
+  pdf_webpage_mismatch?: boolean;
+  is_already_expired?: boolean;
+  duplicate_risk?: boolean;
+  official_domain_verified?: boolean;
+  issues?: string[];
+  checked_at?: string;
+}
+
+export interface JobCircular {
+  id: string;
+  primarySourceId: string | null;
+  sourceType: 'automatic' | 'manual';
+  sector: JobSourceSector;
+  category: CircularCategory;
+
+  organizationName: string;
+  postTitle: string;
+  vacancyCount: string;
+  jobType: string;
+  educationalQualification: string;
+  experienceRequirement: string;
+  ageLimit: string;
+  genderRequirement: string;
+  salaryGrade: string;
+  applicationStartDate: string | null;
+  applicationStartText: string;
+  applicationDeadline: string | null;
+  applicationDeadlineText: string;
+  applicationFee: string;
+  applicationProcess: string;
+  organizationAddress: string;
+  circularFileUrl: string;
+  circularFileStoragePath: string;
+  circularFileType: 'pdf' | 'image' | 'html';
+  officialCircularUrl: string;
+  officialApplicationUrl: string;
+  publishedDate: string | null;
+  publishedDateText: string;
+
+  circularNumber: string;
+  organizationLogoUrl: string;
+  division: string;
+  district: string;
+  educationLevel: string;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  examDate: string | null;
+  examDateText: string;
+  summary: string;
+
+  confidenceScore: number;
+  verificationStatus: CircularVerificationStatus;
+  verificationNotes: CircularVerificationNotes;
+  isOfficialVerified: boolean;
+  isRevised: boolean;
+  duplicateOfId: string | null;
+
+  collectedAt: string;
+  publishedAt: string | null;
+  expiryCheckedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface JobCircularSourceRef {
+  id: string;
+  circularId: string;
+  sourceId: string | null;
+  sourceName: string;
+  referenceUrl: string;
+  fileUrl: string;
+  isPrimary: boolean;
+  detectedAt: string;
+}
+
+export interface JobCircularExtractionLog {
+  id: string;
+  circularId: string | null;
+  sourceId: string | null;
+  sourceUrl: string;
+  extractionMethod: 'html_ai' | 'pdf_text_ai' | 'pdf_ocr_ai' | 'image_ocr_ai' | 'rss_ai';
+  aiModel: string;
+  pagesProcessed: number;
+  confidenceScore: number;
+  verificationStatus: string;
+  rawExcerpt: string;
+  verificationChecks: Record<string, unknown>;
+  errorMessage: string;
+  createdAt: string;
+}
+
+export interface JobCircularUpdateHistoryItem {
+  id: string;
+  circularId: string;
+  changeType:
+    | 'revised_circular'
+    | 'deadline_extended'
+    | 'exam_date_updated'
+    | 'admin_edited'
+    | 'status_changed';
+  changeSummary: string;
+  previousSnapshot: Record<string, unknown>;
+  newSnapshot: Record<string, unknown>;
+  sourceUrl: string;
+  createdAt: string;
+}
+
+export interface JobNotification {
+  id: string;
+  userId: string | null;
+  circularId: string | null;
+  notificationType: JobNotificationType;
+  title: string;
+  message: string;
+  targetUrl: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface JobNotificationPreferences {
+  newGovernment: boolean;
+  newBank: boolean;
+  newPrivate: boolean;
+  deadlineSoon: boolean;
+  revisedCircular: boolean;
+  examDate: boolean;
+}
+

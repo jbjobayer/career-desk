@@ -46,7 +46,7 @@ export function MobileNav() {
             <Icon
               className={`h-[21px] w-[21px] shrink-0 transition-colors ${
                 active
-                  ? 'text-[#0F2849] dark:text-[#60A5FA]'
+                  ? 'text-[#059669] dark:text-[#34D399]'
                   : 'text-[#64748B] dark:text-[#94A3B8]'
               }`}
               strokeWidth={active ? 2.2 : 1.7}
@@ -54,7 +54,7 @@ export function MobileNav() {
             <span
               className={`text-[11px] sm:text-xs leading-[1.3] text-center whitespace-nowrap truncate max-w-full ${
                 active
-                  ? 'text-[#0F2849] dark:text-[#60A5FA] font-bold'
+                  ? 'text-[#059669] dark:text-[#34D399] font-bold'
                   : 'text-[#64748B] dark:text-[#CBD5E1] font-medium'
               }`}
             >
@@ -63,7 +63,7 @@ export function MobileNav() {
             {active && (
               <span
                 aria-hidden="true"
-                className="absolute bottom-1 left-1/2 -translate-x-1/2 h-[3px] w-11 rounded-full bg-[#0F2849] dark:bg-[#60A5FA]"
+                className="absolute bottom-1 left-1/2 -translate-x-1/2 h-[3px] w-11 rounded-full bg-[#059669] dark:bg-[#34D399]"
               />
             )}
           </button>
@@ -78,7 +78,7 @@ export function MobileNav() {
         <MoreHorizontal
           className={`h-[21px] w-[21px] shrink-0 transition-colors ${
             isMoreActive
-              ? 'text-[#0F2849] dark:text-[#60A5FA]'
+              ? 'text-[#059669] dark:text-[#34D399]'
               : 'text-[#64748B] dark:text-[#94A3B8]'
           }`}
           strokeWidth={isMoreActive ? 2.2 : 1.7}
@@ -86,7 +86,7 @@ export function MobileNav() {
         <span
           className={`text-[11px] sm:text-xs leading-[1.3] text-center whitespace-nowrap ${
             isMoreActive
-              ? 'text-[#0F2849] dark:text-[#60A5FA] font-bold'
+              ? 'text-[#059669] dark:text-[#34D399] font-bold'
               : 'text-[#64748B] dark:text-[#CBD5E1] font-medium'
           }`}
         >
@@ -95,7 +95,7 @@ export function MobileNav() {
         {isMoreActive && (
           <span
             aria-hidden="true"
-            className="absolute bottom-1 left-1/2 -translate-x-1/2 h-[3px] w-11 rounded-full bg-[#0F2849] dark:bg-[#60A5FA]"
+            className="absolute bottom-1 left-1/2 -translate-x-1/2 h-[3px] w-11 rounded-full bg-[#059669] dark:bg-[#34D399]"
           />
         )}
       </button>
