@@ -608,7 +608,7 @@ export function ProfileAvatarModal({
                 <span className="text-[11.5px] font-semibold text-[#475569] dark:text-[#94A3B8]">
                   {isBn ? 'চূড়ান্ত প্রিভিউ' : 'Final Preview'}
                 </span>
-                <div className="h-24 w-24 rounded-full overflow-hidden border-2 border-[#2563EB]/30 bg-white dark:bg-[#121B2E] flex items-center justify-center shadow-xs">
+                <div className="relative h-24 w-24 rounded-full overflow-hidden border-2 border-[#2563EB]/30 bg-white dark:bg-[#121B2E] flex items-center justify-center shadow-xs">
                   {outputPreviewUrl ? (
                     <img
                       src={outputPreviewUrl}
@@ -617,6 +617,11 @@ export function ProfileAvatarModal({
                     />
                   ) : (
                     <Loader2 className="h-5 w-5 animate-spin text-[#2563EB]" />
+                  )}
+                  {uploading && (
+                    <div className="absolute inset-0 bg-slate-900/50 flex items-center justify-center">
+                      <Loader2 className="h-6 w-6 animate-spin text-white" />
+                    </div>
                   )}
                 </div>
                 <div className="text-[11px] font-mono tabular-nums text-[#64748B] dark:text-[#94A3B8] text-center">

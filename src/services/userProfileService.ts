@@ -369,17 +369,43 @@ export async function uploadProfileAvatar(
       // Non-fatal if migration columns are not applied yet
     }
 
-    // Clean up previous avatar file if it lived in user's owned folder
-    if (
-      previous?.bucket &&
-      previous?.storagePath &&
-      isValidOwnedAvatarPath(userId, previous.storagePath) &&
-      (previous.bucket !== usedBucket || previous.storagePath !== uploadedPath)
-    ) {
-      await client.storage
-        .from(previous.bucket)
-        .remove([previous.storagePath])
-        .catch(() => {});
+    // Clean up previous avatar file and any stale older avatar files in user's owned folder
+    const pathsToRemoveByBucket = new Map<string, Set<string>>();
+    const queueRemoval = (bucketName: string, path: string) => {
+      if (!bucketName || !path || !isValidOwnedAvatarPath(userId, path)) return;
+      if (bucketName === usedBucket && path === uploadedPath) return;
+      if (!pathsToRemoveByBucket.has(bucketName)) {
+        pathsToRemoveByBucket.set(bucketName, new Set());
+      }
+      pathsToRemoveByBucket.get(bucketName)!.add(path);
+    };
+
+    if (previous?.bucket && previous?.storagePath) {
+      queueRemoval(previous.bucket, previous.storagePath);
+    }
+
+    const folderToScan =
+      usedBucket === PRIMARY_AVATAR_BUCKET ? userId : `${userId}/profile-avatars`;
+    try {
+      const { data: existingFiles } = await client.storage
+        .from(usedBucket)
+        .list(folderToScan, { limit: 25 });
+      if (Array.isArray(existingFiles)) {
+        for (const item of existingFiles) {
+          if (item.name && item.name.startsWith('avatar-')) {
+            queueRemoval(usedBucket, `${folderToScan}/${item.name}`);
+          }
+        }
+      }
+    } catch {
+      // Non-fatal if bucket listing is unavailable
+    }
+
+    for (const [bucketName, pathSet] of pathsToRemoveByBucket.entries()) {
+      const list = Array.from(pathSet);
+      if (list.length > 0) {
+        await client.storage.from(bucketName).remove(list).catch(() => {});
+      }
     }
 
     return {
