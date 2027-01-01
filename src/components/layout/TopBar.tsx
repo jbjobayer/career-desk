@@ -23,7 +23,7 @@ import {
 } from '../../utils/formatters';
 import { MODULE_THEMES } from '../../utils/moduleTheme';
 import { Avatar } from '../ui/Avatar';
-import { BrandLogo } from '../ui/BrandLogo';
+import { BRAND_TAGLINE, BrandLogo } from '../ui/BrandLogo';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 
 interface NotificationItem {
@@ -32,6 +32,35 @@ interface NotificationItem {
   kind: 'deadline' | 'study' | 'reminder';
   title: string;
   meta: string;
+}
+
+/** Crisp Navy circular "C" emblem matching the Career Desk dashboard header mark. */
+function DashboardLogoMark() {
+  return (
+    <svg
+      width="36"
+      height="36"
+      viewBox="0 0 40 40"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className="shrink-0 text-[#0F2849] dark:text-[#60A5FA]"
+      aria-hidden="true"
+    >
+      {/* Open bold C ring */}
+      <path
+        d="M31.8 13.4C29.4 8.9 24.7 6 19.3 6C11.4 6 5 12.4 5 20.3C5 28.2 11.4 34.6 19.3 34.6C24.7 34.6 29.4 31.7 31.8 27.2"
+        stroke="currentColor"
+        strokeWidth="5.2"
+        strokeLinecap="round"
+      />
+      {/* Stylized career figure / compass inside C */}
+      <circle cx="19.3" cy="14.4" r="2.2" fill="currentColor" />
+      <path
+        d="M19.3 18.2L21.9 26.2L19.3 28.6L16.7 26.2L19.3 18.2Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
 }
 
 export function TopBar() {
@@ -46,7 +75,7 @@ export function TopBar() {
     setMobileMenuOpen,
     data,
   } = useApp();
-  const { displayName } = useAuth();
+  const { user, displayName } = useAuth();
   const { jobs } = useJobs();
   const { tasks } = useStudy();
 
@@ -54,8 +83,16 @@ export function TopBar() {
   const notifRef = useRef<HTMLDivElement | null>(null);
 
   const isBn = language === 'bn';
+  const isDashboard = activeModule === 'dashboard';
   const todayIso = getTodayIsoDate();
   const activeTheme = MODULE_THEMES[activeModule];
+
+  const avatarUrl =
+    typeof user?.user_metadata?.avatar_url === 'string'
+      ? user.user_metadata.avatar_url
+      : typeof user?.user_metadata?.picture === 'string'
+        ? user.user_metadata.picture
+        : undefined;
 
   useEffect(() => {
     if (!notifOpen) return;
@@ -126,6 +163,163 @@ export function TopBar() {
   const toggleLanguage = () => setLanguage(language === 'en' ? 'bn' : 'en');
   const toggleTheme = () => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
 
+  const notificationPopover = notifOpen && (
+    <div className="absolute right-0 mt-2 w-[310px] sm:w-[350px] max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white dark:bg-[#121B2E] border border-[#E2E8F0] dark:border-[#24324D] shadow-xl overflow-hidden z-50">
+      <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-[#24324D] flex items-center justify-between">
+        <h2 className="text-[14px] font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+          {isBn ? 'আসন্ন রিমাইন্ডার ও সময়সীমা' : 'Upcoming Alerts'}
+        </h2>
+        <span className="text-[12px] font-semibold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+          {localizeDigits(notifications.length, language)}
+        </span>
+      </div>
+
+      {notifications.length === 0 ? (
+        <div className="px-4 py-7 text-center text-[13px] text-[#64748B] dark:text-[#94A3B8]">
+          {isBn
+            ? 'এই মুহূর্তে কোনো জরুরি সময়সীমা বা বাকি টাস্ক নেই।'
+            : 'No urgent deadlines or pending tasks right now.'}
+        </div>
+      ) : (
+        <div className="divide-y divide-[#E2E8F0] dark:divide-[#24324D] max-h-[340px] overflow-y-auto">
+          {notifications.map((item) => {
+            const ItemIcon =
+              item.kind === 'deadline'
+                ? CalendarClock
+                : item.kind === 'study'
+                  ? BookOpenCheck
+                  : CalendarDays;
+            const tintClass =
+              item.kind === 'deadline'
+                ? 'bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-400'
+                : item.kind === 'study'
+                  ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
+                  : 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400';
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setActiveModule(item.targetModule);
+                  setNotifOpen(false);
+                }}
+                className="w-full text-left px-4 py-3 flex items-start gap-3 hover:bg-[#F6F8FC] dark:hover:bg-[#1A263D] transition-colors cursor-pointer"
+              >
+                <span
+                  className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${tintClass}`}
+                >
+                  <ItemIcon className="h-4 w-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] font-semibold text-[#0F172A] dark:text-[#F8FAFC] leading-snug truncate">
+                    {item.title}
+                  </p>
+                  <p className="mt-0.5 text-[11.5px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                    {item.meta}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+
+  // Reference Image Dashboard Header (clean white, hamburger + C-logo + Career Desk + tagline + bell count + profile photo)
+  if (isDashboard) {
+    return (
+      <header className="sticky top-0 z-30 min-h-[64px] py-2 bg-white dark:bg-[#121B2E] border-b border-[#E4E9F1] dark:border-[#24324D] flex items-center justify-between gap-2 px-3 sm:px-6 shrink-0">
+        {/* Left: Hamburger Menu + Logo + Career Desk + Bengali Tagline */}
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label={t.common.menu}
+            className="lg:hidden h-10 w-10 -ml-1 rounded-lg flex items-center justify-center text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F5F9] dark:hover:bg-[#1A263D] transition-colors cursor-pointer shrink-0"
+          >
+            <Menu className="h-[22px] w-[22px]" strokeWidth={1.9} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveModule('dashboard')}
+            className="flex items-center gap-2 sm:gap-2.5 min-w-0 text-left cursor-pointer"
+            aria-label="Career Desk"
+          >
+            <DashboardLogoMark />
+            <div className="min-w-0">
+              <span className="block text-[18px] sm:text-[20px] font-bold tracking-tight text-[#0F2849] dark:text-[#F8FAFC] leading-[1.15] whitespace-nowrap">
+                Career Desk
+              </span>
+              <span className="block text-[10px] sm:text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] leading-[1.3] truncate">
+                {BRAND_TAGLINE[language]}
+              </span>
+            </div>
+          </button>
+        </div>
+
+        {/* Right: Desktop quick toggles + Notification Bell (with count) + Profile Avatar */}
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="hidden lg:flex items-center gap-2">
+            <PWAInstallButton />
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              aria-label={t.common.language}
+              className="h-9 px-2.5 rounded-lg inline-flex items-center gap-1.5 text-[12.5px] font-semibold bg-[#F1F5F9] text-[#0F2849] border border-[#E2E8F0] hover:bg-[#E2E8F0] dark:bg-[#1A263D] dark:text-[#F1F5F9] dark:border-[#2C3D5C] dark:hover:bg-[#233252] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Languages className="h-4 w-4 shrink-0 text-[#0F2849] dark:text-[#60A5FA]" />
+              <span>{language === 'en' ? 'বাংলা' : 'EN'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={resolvedTheme === 'dark' ? t.common.lightMode : t.common.darkMode}
+              className="h-9 w-9 rounded-lg inline-flex items-center justify-center bg-[#F1F5F9] text-[#0F2849] border border-[#E2E8F0] hover:bg-[#E2E8F0] dark:bg-[#1A263D] dark:text-[#FBBF24] dark:border-[#2C3D5C] dark:hover:bg-[#233252] transition-colors shrink-0 cursor-pointer"
+            >
+              {resolvedTheme === 'dark' ? (
+                <Sun className="h-[17px] w-[17px]" />
+              ) : (
+                <Moon className="h-[17px] w-[17px]" />
+              )}
+            </button>
+          </div>
+
+          <div ref={notifRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setNotifOpen((prev) => !prev)}
+              aria-label={isBn ? 'নোটিফিকেশন' : 'Notifications'}
+              aria-expanded={notifOpen}
+              className="relative h-10 w-10 rounded-full inline-flex items-center justify-center text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F5F9] dark:hover:bg-[#1A263D] transition-colors shrink-0 cursor-pointer"
+            >
+              <Bell className="h-[22px] w-[22px]" strokeWidth={1.75} />
+              {notifications.length > 0 && (
+                <span className="absolute top-1 right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#0F2849] dark:bg-[#3B82F6] text-white text-[10px] font-bold tabular-nums flex items-center justify-center ring-2 ring-white dark:ring-[#121B2E]">
+                  {localizeDigits(notifications.length, language)}
+                </span>
+              )}
+            </button>
+
+            {notificationPopover}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setActiveModule('profile')}
+            aria-label={t.modules.profile.label}
+            className="rounded-full ring-2 ring-[#E2E8F0] dark:ring-[#2C3D5C] hover:ring-[#0F2849]/40 transition-all focus-visible:outline-none cursor-pointer shrink-0"
+          >
+            <Avatar src={avatarUrl} name={displayName} size="md" />
+          </button>
+        </div>
+      </header>
+    );
+  }
+
+  // Standard Header preserved intact for all other tabs
   return (
     <header className="sticky top-0 z-30 h-16 bg-white/95 dark:bg-[#121B2E]/95 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#24324D] flex items-center justify-between gap-2 sm:gap-3 px-3.5 sm:px-6 shrink-0">
       {/* Left: mobile menu + brand logo & app name / desktop active module */}
@@ -215,69 +409,7 @@ export function TopBar() {
             )}
           </button>
 
-          {notifOpen && (
-            <div className="absolute right-0 mt-2 w-[310px] sm:w-[350px] max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white dark:bg-[#121B2E] border border-[#E2E8F0] dark:border-[#24324D] shadow-xl overflow-hidden z-50">
-              <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-[#24324D] flex items-center justify-between">
-                <h2 className="text-[14px] font-bold text-[#0F172A] dark:text-[#F8FAFC]">
-                  {isBn ? 'আসন্ন রিমাইন্ডার ও সময়সীমা' : 'Upcoming Alerts'}
-                </h2>
-                <span className="text-[12px] font-semibold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
-                  {localizeDigits(notifications.length, language)}
-                </span>
-              </div>
-
-              {notifications.length === 0 ? (
-                <div className="px-4 py-7 text-center text-[13px] text-[#64748B] dark:text-[#94A3B8]">
-                  {isBn
-                    ? 'এই মুহূর্তে কোনো জরুরি সময়সীমা বা বাকি টাস্ক নেই।'
-                    : 'No urgent deadlines or pending tasks right now.'}
-                </div>
-              ) : (
-                <div className="divide-y divide-[#E2E8F0] dark:divide-[#24324D] max-h-[340px] overflow-y-auto">
-                  {notifications.map((item) => {
-                    const ItemIcon =
-                      item.kind === 'deadline'
-                        ? CalendarClock
-                        : item.kind === 'study'
-                          ? BookOpenCheck
-                          : CalendarDays;
-                    const tintClass =
-                      item.kind === 'deadline'
-                        ? 'bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-400'
-                        : item.kind === 'study'
-                          ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
-                          : 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400';
-
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveModule(item.targetModule);
-                          setNotifOpen(false);
-                        }}
-                        className="w-full text-left px-4 py-3 flex items-start gap-3 hover:bg-[#F6F8FC] dark:hover:bg-[#1A263D] transition-colors cursor-pointer"
-                      >
-                        <span
-                          className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${tintClass}`}
-                        >
-                          <ItemIcon className="h-4 w-4" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[13px] font-semibold text-[#0F172A] dark:text-[#F8FAFC] leading-snug truncate">
-                            {item.title}
-                          </p>
-                          <p className="mt-0.5 text-[11.5px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                            {item.meta}
-                          </p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
+          {notificationPopover}
         </div>
 
         <button
@@ -286,7 +418,7 @@ export function TopBar() {
           aria-label={t.modules.profile.label}
           className="ml-0.5 rounded-full ring-2 ring-transparent hover:ring-[#2563EB]/30 transition-all focus-visible:outline-none focus-visible:ring-[#2563EB]/50 cursor-pointer shrink-0"
         >
-          <Avatar name={displayName} size="sm" />
+          <Avatar src={avatarUrl} name={displayName} size="sm" />
         </button>
       </div>
     </header>

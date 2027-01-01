@@ -163,3 +163,137 @@ export function formatDeadlineCountdown(
   if (days === 1) return '1 day left';
   return `${days} days left`;
 }
+
+const BN_WEEKDAYS = [
+  'রবিবার',
+  'সোমবার',
+  'মঙ্গলবার',
+  'বুধবার',
+  'বৃহস্পতিবার',
+  'শুক্রবার',
+  'শনিবার',
+];
+
+const EN_WEEKDAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+
+const BN_SOLAR_MONTHS = [
+  'বৈশাখ',
+  'জ্যৈষ্ঠ',
+  'আষাঢ়',
+  'শ্রাবণ',
+  'ভাদ্র',
+  'আশ্বিন',
+  'কার্তিক',
+  'অগ্রহায়ণ',
+  'পৌষ',
+  'মাঘ',
+  'ফাল্গুন',
+  'চৈত্র',
+];
+
+const EN_SOLAR_MONTHS = [
+  'Boishakh',
+  'Joishtho',
+  'Asharh',
+  'Srabon',
+  'Bhadro',
+  'Ashwin',
+  'Kartik',
+  'Agrohayon',
+  'Poush',
+  'Magh',
+  'Falgun',
+  'Chaitra',
+];
+
+/** Formats an ISO date (YYYY-MM-DD) as "বৃহস্পতিবার, ৩১ ডিসেম্বর ২০২৬" or "Thursday, 31 Dec 2026". */
+export function formatWeekdayDateBD(isoDate: string | undefined, language: Language): string {
+  if (!isoDate) return '—';
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
+  if (!match) return formatReadableDateBD(isoDate, language, true);
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const d = new Date(year, month - 1, day);
+  const weekday = language === 'bn' ? BN_WEEKDAYS[d.getDay()] : EN_WEEKDAYS[d.getDay()];
+  const datePart = formatReadableDateBD(isoDate, language, language === 'bn');
+  return `${weekday}, ${datePart}`;
+}
+
+/**
+ * Computes the official Bangladesh Bangla Academy Revised Calendar date (বঙ্গাব্দ)
+ * for a given Gregorian ISO date (YYYY-MM-DD).
+ */
+export function formatBanglaCalendarDate(isoDate: string | undefined, language: Language): string {
+  if (!isoDate) return '';
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
+  if (!match) return '';
+  const gy = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+
+  const afterPohelaBoishakh = month > 4 || (month === 4 && day >= 14);
+  const banglaYear = afterPohelaBoishakh ? gy - 593 : gy - 594;
+  const startGregYear = afterPohelaBoishakh ? gy : gy - 1;
+  const falgunGregYear = startGregYear + 1;
+  const isLeap =
+    (falgunGregYear % 4 === 0 && falgunGregYear % 100 !== 0) || falgunGregYear % 400 === 0;
+
+  const monthLengths = [31, 31, 31, 31, 31, 31, 30, 30, 30, 30, isLeap ? 30 : 29, 30];
+  let daysElapsed = Math.round(
+    (Date.UTC(gy, month - 1, day) - Date.UTC(startGregYear, 3, 14)) / 86_400_000,
+  );
+  if (daysElapsed < 0) daysElapsed = 0;
+
+  let bMonthIdx = 0;
+  for (let i = 0; i < monthLengths.length; i++) {
+    if (daysElapsed < monthLengths[i]) {
+      bMonthIdx = i;
+      break;
+    }
+    daysElapsed -= monthLengths[i];
+  }
+  const bDay = daysElapsed + 1;
+
+  if (language === 'bn') {
+    return `${localizeDigits(bDay, 'bn')} ${BN_SOLAR_MONTHS[bMonthIdx]} ${localizeDigits(banglaYear, 'bn')}`;
+  }
+  return `${bDay} ${EN_SOLAR_MONTHS[bMonthIdx]} ${banglaYear}`;
+}
+
+/** Formats an ISO timestamp into relative time like "২ ঘণ্টা আগে" or "2h ago". */
+export function formatRelativeTimeBD(isoDateTime: string | undefined, language: Language): string {
+  if (!isoDateTime) return '';
+  const ts = new Date(isoDateTime).getTime();
+  if (!Number.isFinite(ts)) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+
+  if (diffSec < 60) {
+    return language === 'bn' ? 'এইমাত্র' : 'Just now';
+  }
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) {
+    return language === 'bn' ? `${localizeDigits(diffMin, 'bn')} মিনিট আগে` : `${diffMin}m ago`;
+  }
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) {
+    return language === 'bn' ? `${localizeDigits(diffHr, 'bn')} ঘণ্টা আগে` : `${diffHr}h ago`;
+  }
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay === 1) {
+    return language === 'bn' ? 'গতকাল' : 'Yesterday';
+  }
+  if (diffDay < 7) {
+    return language === 'bn' ? `${localizeDigits(diffDay, 'bn')} দিন আগে` : `${diffDay}d ago`;
+  }
+  return formatReadableDateBD(isoDateTime.slice(0, 10), language);
+}
+
