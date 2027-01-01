@@ -13,8 +13,6 @@ import {
   Loader2,
   Paperclip,
   Plus,
-  RefreshCw,
-  Search,
   Star,
   Trash2,
   X,
@@ -33,8 +31,11 @@ import {
 import { SectionHeader } from '../ui/SectionHeader';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
-import { Input, Select } from '../ui/Input';
-import { Modal } from '../ui/Modal';
+import { Select } from '../ui/Input';
+import { SearchInput } from '../ui/SearchInput';
+import { CardSkeleton } from '../ui/Skeleton';
+import { StateNotice } from '../ui/StateNotice';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { EmptyState } from '../ui/EmptyState';
 import { AddVaultItemModal } from '../vault/AddVaultItemModal';
 import { VaultItemDetailModal } from '../vault/VaultItemDetailModal';
@@ -281,32 +282,19 @@ export function DigitalVaultModule() {
       />
 
       {isLoading ? (
-        <Card className="py-14 flex flex-col items-center justify-center gap-3 text-sm text-[#334155] dark:text-[#CBD5E1]">
-          <Loader2 className="h-6 w-6 animate-spin text-sky-600 dark:text-sky-400" />
-          <span>
-            {isBn
-              ? 'Supabase থেকে আপনার প্রয়োজনীয় তথ্য ও ফাইল লোড হচ্ছে…'
-              : 'Loading your important info and files from Supabase…'}
-          </span>
-        </Card>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <CardSkeleton rows={4} />
+          <CardSkeleton rows={4} />
+          <CardSkeleton rows={4} />
+        </div>
       ) : error ? (
-        <Card className="space-y-3 border-rose-200 dark:border-rose-500/35 bg-rose-50/60 dark:bg-rose-950/20">
-          <div className="flex items-start gap-2.5 text-sm text-rose-800 dark:text-rose-200">
-            <AlertCircle className="h-5 w-5 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-            <div className="space-y-1 min-w-0">
-              <p className="font-bold">
-                {isBn ? 'আমার প্রয়োজনীয় তথ্য লোড করা যায়নি' : 'Unable to load My Important Info'}
-              </p>
-              <p className="break-words text-[13.5px] leading-relaxed">{error}</p>
-            </div>
-          </div>
-          <div>
-            <Button variant="secondary" size="sm" onClick={() => void refreshVault()}>
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>{isBn ? 'আবার চেষ্টা করুন' : 'Retry'}</span>
-            </Button>
-          </div>
-        </Card>
+        <StateNotice
+          tone="error"
+          title={isBn ? 'আমার প্রয়োজনীয় তথ্য লোড করা যায়নি' : 'Unable to load My Important Info'}
+          message={error}
+          retryLabel={isBn ? 'আবার চেষ্টা করুন' : 'Retry'}
+          onRetry={() => void refreshVault()}
+        />
       ) : (
         <>
           {/* Top Filter Bar: Category Dropdown, Topic Dropdown, Search, Favourites, Date Sort */}
@@ -347,20 +335,17 @@ export function DigitalVaultModule() {
                 </Select>
               </div>
 
-              <div className="lg:col-span-4 relative">
-                <Search className="h-4 w-4 text-[#475569] dark:text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <Input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={
-                    isBn
-                      ? 'তথ্য, শিরোনাম বা ফাইলের নাম দিয়ে খুঁজুন…'
-                      : 'Search title, details, or file names…'
-                  }
-                  className="pl-9 h-10 min-h-[40px] text-[13.5px]"
-                />
-              </div>
+              <SearchInput
+                value={query}
+                onChange={setQuery}
+                placeholder={
+                  isBn
+                    ? 'তথ্য, শিরোনাম বা ফাইলের নাম দিয়ে খুঁজুন…'
+                    : 'Search title, details, or file names…'
+                }
+                ariaLabel={isBn ? 'তথ্য, শিরোনাম বা ফাইলের নাম দিয়ে খুঁজুন' : 'Search title, details, or file names'}
+                className="lg:col-span-4"
+              />
 
               <div className="lg:col-span-2 flex items-center justify-between sm:justify-end gap-2">
                 <button
@@ -756,40 +741,21 @@ export function DigitalVaultModule() {
         isDownloading={Boolean(viewerAttachment && downloadingId === viewerAttachment.id)}
       />
 
-      {/* Delete Confirmation Modal */}
-      <Modal
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
         open={Boolean(deleteTarget)}
-        onClose={() => {
-          if (!deleteBusy) setDeleteTarget(null);
-        }}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void handleConfirmDeleteItem()}
         title={isBn ? 'তথ্য মুছে ফেলার নিশ্চিতকরণ' : 'Confirm Delete Item'}
-        maxWidth="max-w-md"
-      >
-        <div className="space-y-4">
-          <p className="text-[14px] text-[#334155] dark:text-[#CBD5E1] leading-[1.65]">
-            {isBn
-              ? `আপনি কি নিশ্চিতভাবে "${deleteTarget?.title || 'এই তথ্যটি'}" এবং এর সাথে যুক্ত ফাইলগুলো স্থায়ীভাবে মুছে ফেলতে চান? এই কাজটি আর ফিরিয়ে আনা যাবে না।`
-              : `Are you sure you want to permanently delete "${deleteTarget?.title || 'this item'}" and any attached files? This action cannot be undone.`}
-          </p>
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="ghost"
-              disabled={deleteBusy}
-              onClick={() => setDeleteTarget(null)}
-            >
-              {isBn ? 'বাতিল' : 'Cancel'}
-            </Button>
-            <Button
-              variant="danger"
-              disabled={deleteBusy}
-              onClick={() => void handleConfirmDeleteItem()}
-            >
-              {deleteBusy && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>{isBn ? 'হ্যাঁ, মুছে ফেলুন' : 'Delete'}</span>
-            </Button>
-          </div>
-        </div>
-      </Modal>
+        description={
+          isBn
+            ? `আপনি কি নিশ্চিতভাবে "${deleteTarget?.title || 'এই তথ্যটি'}" এবং এর সাথে যুক্ত ফাইলগুলো স্থায়ীভাবে মুছে ফেলতে চান? এই কাজটি আর ফিরিয়ে আনা যাবে না।`
+            : `Are you sure you want to permanently delete "${deleteTarget?.title || 'this item'}" and any attached files? This action cannot be undone.`
+        }
+        confirmLabel={isBn ? 'হ্যাঁ, মুছে ফেলুন' : 'Delete'}
+        cancelLabel={isBn ? 'বাতিল' : 'Cancel'}
+        busy={deleteBusy}
+      />
     </div>
   );
 }

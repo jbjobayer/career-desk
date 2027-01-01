@@ -7,14 +7,15 @@ import {
   formatDateBD,
   formatReadableDateBD,
   formatTimeBD,
+  getTodayIsoDate,
   localizeDigits,
 } from '../../utils/formatters';
-import { SectionHeader } from '../ui/SectionHeader';
-import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
+import { Card } from '../ui/Card';
 import { Field, Input, Select, Textarea } from '../ui/Input';
 import { Modal } from '../ui/Modal';
 import { SampleNotice } from '../ui/SampleNotice';
+import { SectionHeader } from '../ui/SectionHeader';
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
@@ -41,9 +42,11 @@ function reminderTypeColor(type: CalendarReminder['type']): string {
 
 export function CalendarModule() {
   const { t, language, data, updateData } = useApp();
-  const [viewYear, setViewYear] = useState(2026);
-  const [viewMonth, setViewMonth] = useState(11);
-  const [selectedDate, setSelectedDate] = useState('2026-12-30');
+  const todayIso = getTodayIsoDate();
+  const initialDate = useMemo(() => new Date(), []);
+  const [viewYear, setViewYear] = useState(initialDate.getFullYear());
+  const [viewMonth, setViewMonth] = useState(initialDate.getMonth());
+  const [selectedDate, setSelectedDate] = useState(todayIso);
   const [modalOpen, setModalOpen] = useState(false);
 
   const [title, setTitle] = useState('');
@@ -145,7 +148,7 @@ export function CalendarModule() {
         {/* Monthly calendar grid */}
         <Card className="lg:col-span-7 space-y-4 min-w-0">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+            <h2 className="text-base font-bold text-[#0F172A] dark:text-[#F1F5F9]">
               {t.calendar.monthNames[viewMonth]} {localizeDigits(viewYear, language)}
             </h2>
             <div className="flex items-center gap-1">
@@ -174,7 +177,7 @@ export function CalendarModule() {
             {t.calendar.dayNamesShort.map((d) => (
               <div
                 key={d}
-                className="py-1.5 text-xs font-semibold text-[#334155] dark:text-[#CBD5E1] leading-[1.45]"
+                className="py-1.5 text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] leading-[1.45]"
               >
                 {d}
               </div>
@@ -184,6 +187,7 @@ export function CalendarModule() {
               if (!day) return <div key={`empty-${idx}`} className="h-10 sm:h-11" />;
               const dateKey = formatDateKey(viewYear, viewMonth, day);
               const isSelected = dateKey === selectedDate;
+              const isToday = dateKey === todayIso;
               const hasEvent = reminderDates.has(dateKey);
 
               return (
@@ -193,8 +197,10 @@ export function CalendarModule() {
                   onClick={() => setSelectedDate(dateKey)}
                   className={`h-10 sm:h-11 rounded-xl flex flex-col items-center justify-center text-xs sm:text-sm font-mono tabular-nums transition-all duration-150 cursor-pointer ${
                     isSelected
-                      ? 'bg-gradient-to-br from-orange-500 to-amber-500 text-white font-semibold shadow-sm'
-                      : 'text-[#0F172A] dark:text-[#F1F5F9] hover:bg-orange-50 dark:hover:bg-[#19243A]'
+                      ? 'bg-[#2563EB] dark:bg-blue-500 text-white font-semibold shadow-xs'
+                      : isToday
+                        ? 'bg-blue-50 dark:bg-blue-500/15 text-[#2563EB] dark:text-blue-300 font-bold border border-blue-200 dark:border-blue-500/35'
+                        : 'text-[#0F172A] dark:text-[#F1F5F9] hover:bg-[#F1F5FB] dark:hover:bg-[#19243A]'
                   }`}
                 >
                   <span>{localizeDigits(day, language)}</span>
@@ -213,8 +219,8 @@ export function CalendarModule() {
 
         {/* Selected day panel */}
         <Card padded={false} className="lg:col-span-5 overflow-hidden min-w-0">
-          <div className="px-4 sm:px-5 py-4 border-b border-[#DDE4F0] dark:border-[#273651] flex items-center justify-between gap-2">
-            <h2 className="text-[15.5px] font-bold text-[#0F172A] dark:text-[#F8FAFC] leading-[1.45] py-0.5 truncate">
+          <div className="px-4 sm:px-5 py-3.5 border-b border-[#DCE4F0] dark:border-[#24324B] flex items-center justify-between gap-2">
+            <h2 className="text-[15.5px] font-bold text-[#0F172A] dark:text-[#F8FAFC] leading-[1.45] truncate">
               {t.calendar.selectedDay}
             </h2>
             <span className="text-xs font-semibold font-mono tabular-nums text-[#334155] dark:text-[#CBD5E1] whitespace-nowrap shrink-0">
@@ -224,7 +230,7 @@ export function CalendarModule() {
 
           {selectedDayReminders.length === 0 ? (
             <div className="px-5 py-10 text-center space-y-3">
-              <p className="text-[14px] text-[#334155] dark:text-[#CBD5E1] leading-[1.6]">
+              <p className="text-[14px] text-[#475569] dark:text-[#CBD5E1] leading-[1.6]">
                 {t.calendar.noRemindersOnDay}
               </p>
               <Button variant="secondary" size="sm" onClick={openAddModal}>
@@ -232,7 +238,7 @@ export function CalendarModule() {
               </Button>
             </div>
           ) : (
-            <div className="divide-y divide-[#DDE4F0] dark:divide-[#273651]">
+            <div className="divide-y divide-[#DCE4F0] dark:divide-[#24324B]">
               {selectedDayReminders.map((rem) => (
                 <div key={rem.id} className="px-4 sm:px-5 py-4 flex items-start gap-3">
                   <button
@@ -249,7 +255,7 @@ export function CalendarModule() {
                   </button>
                   <div className="min-w-0 flex-1">
                     <p
-                      className={`text-[15px] font-semibold leading-[1.55] break-words ${
+                      className={`text-[15px] font-semibold leading-[1.5] break-words ${
                         rem.completed
                           ? 'line-through text-[#64748B] dark:text-[#7E90A8]'
                           : 'text-[#0F172A] dark:text-[#F8FAFC]'
@@ -257,14 +263,14 @@ export function CalendarModule() {
                     >
                       {rem.title}
                     </p>
-                    <p className="mt-1 text-[13px] text-[#334155] dark:text-[#CBD5E1] leading-[1.5]">
+                    <p className="mt-1 text-[13px] text-[#475569] dark:text-[#CBD5E1] leading-[1.5]">
                       <span>{formatTimeBD(rem.time, language)}</span> ·{' '}
                       <span className={`font-semibold ${reminderTypeColor(rem.type)}`}>
                         {t.reminderTypes[rem.type]}
                       </span>
                     </p>
                     {rem.details && (
-                      <p className="mt-1 text-[13px] text-[#475569] dark:text-[#94A3B8] leading-[1.55]">
+                      <p className="mt-1 text-[13px] text-[#64748B] dark:text-[#94A3B8] leading-[1.55]">
                         {rem.details}
                       </p>
                     )}
@@ -287,17 +293,17 @@ export function CalendarModule() {
 
       {/* Full upcoming reminders list */}
       <Card padded={false} className="overflow-hidden">
-        <div className="px-4 sm:px-5 py-4 border-b border-[#DDE4F0] dark:border-[#273651]">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-[#DCE4F0] dark:border-[#24324B]">
           <h2 className="text-[15.5px] font-bold text-[#0F172A] dark:text-[#F8FAFC] leading-[1.45]">
             {t.calendar.upcomingList}
           </h2>
         </div>
 
-        <div className="divide-y divide-[#DDE4F0] dark:divide-[#273651]">
+        <div className="divide-y divide-[#DCE4F0] dark:divide-[#24324B]">
           {upcomingReminders.map((rem) => (
             <div
               key={rem.id}
-              className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4 hover:bg-[#F5F8FD] dark:hover:bg-[#19243A] transition-colors duration-150"
+              className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4 hover:bg-[#F6F8FC] dark:hover:bg-[#19243A] transition-colors duration-150"
             >
               <div className="flex items-start sm:items-center gap-3 min-w-0">
                 <button
@@ -313,7 +319,7 @@ export function CalendarModule() {
                 </button>
                 <div className="min-w-0">
                   <p
-                    className={`text-[15px] font-semibold leading-[1.55] break-words ${
+                    className={`text-[15px] font-semibold leading-[1.5] break-words ${
                       rem.completed
                         ? 'line-through text-[#64748B] dark:text-[#7E90A8]'
                         : 'text-[#0F172A] dark:text-[#F8FAFC]'
@@ -324,7 +330,7 @@ export function CalendarModule() {
                   <p className={`text-[13px] font-medium leading-[1.5] ${reminderTypeColor(rem.type)}`}>
                     {t.reminderTypes[rem.type]}
                     {rem.origin === 'sample' ? (
-                      <span className="text-[#475569] dark:text-[#94A3B8] font-normal">
+                      <span className="text-[#64748B] dark:text-[#94A3B8] font-normal">
                         {' '}
                         · {t.common.sampleLabel}
                       </span>

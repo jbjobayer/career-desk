@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Bookmark, Search } from 'lucide-react';
+import { Bookmark } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { localizeDigits } from '../../utils/formatters';
-import { SectionHeader } from '../ui/SectionHeader';
-import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
-import { Input } from '../ui/Input';
-import { SegmentedControl } from '../ui/SegmentedControl';
+import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
 import { SampleNotice } from '../ui/SampleNotice';
+import { SearchInput } from '../ui/SearchInput';
+import { SectionHeader } from '../ui/SectionHeader';
+import { SegmentedControl } from '../ui/SegmentedControl';
 
 export function KnowledgeBaseModule() {
   const { t, language, data, updateData } = useApp();
@@ -50,16 +50,12 @@ export function KnowledgeBaseModule() {
       />
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
-        <div className="relative w-full sm:w-72">
-          <Search className="h-4 w-4 text-[#475569] dark:text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.common.search}
-            className="pl-9"
-          />
-        </div>
+        <SearchInput
+          value={query}
+          onChange={setQuery}
+          placeholder={t.common.search}
+          className="w-full sm:w-72"
+        />
 
         <SegmentedControl
           ariaLabel={t.common.filter}

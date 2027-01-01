@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
-  BriefcaseBusiness,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -18,6 +17,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { AUTH_TRANSLATIONS } from '../../i18n/authTranslations';
+import { BRAND_TAGLINE, BrandLogo } from '../ui/BrandLogo';
 import { Button } from '../ui/Button';
 import { Field, Input } from '../ui/Input';
 
@@ -215,22 +215,19 @@ export function AuthScreen() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F2F5FB] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC] relative overflow-x-clip">
-      {/* Subtle royal-blue / emerald atmospheric top wash matching Career Desk identity */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 h-[360px] bg-gradient-to-b from-blue-600/10 via-indigo-500/5 to-transparent dark:from-blue-600/15 dark:via-indigo-500/8 dark:to-transparent"
-      />
-
-      {/* Minimal top header with language & theme toggles */}
-      <header className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+    <div className="min-h-[100dvh] flex flex-col bg-[#F6F8FC] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC] relative overflow-x-clip">
+      {/* Minimal top header with BrandLogo + language & theme toggles */}
+      <header className="w-full max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#4F46E5] text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
-            <BriefcaseBusiness className="h-[18px] w-[18px]" strokeWidth={2.1} />
-          </span>
-          <span className="text-[16.5px] font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] truncate py-0.5 leading-[1.5]">
-            {t.appName}
-          </span>
+          <BrandLogo size="md" />
+          <div className="min-w-0">
+            <span className="block text-[16px] font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] truncate leading-tight">
+              Career Desk
+            </span>
+            <span className="block text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] truncate leading-tight">
+              {t.appName}
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -238,7 +235,7 @@ export function AuthScreen() {
             type="button"
             onClick={toggleLanguage}
             aria-label={t.common.language}
-            className="h-9 sm:h-10 px-3 rounded-xl inline-flex items-center gap-1.5 text-[13px] font-semibold bg-white text-[#1E293B] border border-[#D4DEEE] hover:bg-[#EAF0F8] dark:bg-[#131C2E] dark:text-[#F1F5F9] dark:border-[#273651] dark:hover:bg-[#1D2940] transition-colors cursor-pointer"
+            className="h-9 sm:h-10 px-3 rounded-xl inline-flex items-center gap-1.5 text-[13px] font-semibold bg-white text-[#1E293B] border border-[#DCE4F0] hover:bg-[#EFF4FC] dark:bg-[#121B2E] dark:text-[#F1F5F9] dark:border-[#24324B] dark:hover:bg-[#1B2740] transition-colors cursor-pointer"
           >
             <Languages className="h-4 w-4 text-[#2563EB] dark:text-[#60A5FA]" />
             <span>{language === 'bn' ? 'EN' : 'বাংলা'}</span>
@@ -247,30 +244,33 @@ export function AuthScreen() {
             type="button"
             onClick={toggleTheme}
             aria-label={resolvedTheme === 'dark' ? t.common.lightMode : t.common.darkMode}
-            className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl inline-flex items-center justify-center bg-white text-[#1E293B] border border-[#D4DEEE] hover:bg-[#EAF0F8] dark:bg-[#131C2E] dark:text-[#FBBF24] dark:border-[#273651] dark:hover:bg-[#1D2940] transition-colors cursor-pointer"
+            className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl inline-flex items-center justify-center bg-white text-[#1E293B] border border-[#DCE4F0] hover:bg-[#EFF4FC] dark:bg-[#121B2E] dark:text-[#FBBF24] dark:border-[#24324B] dark:hover:bg-[#1B2740] transition-colors cursor-pointer"
           >
             {resolvedTheme === 'dark' ? (
               <Sun className="h-[18px] w-[18px]" />
             ) : (
-              <Moon className="h-[18px] w-[18px] text-[#4F46E5]" />
+              <Moon className="h-[18px] w-[18px] text-[#2563EB]" />
             )}
           </button>
         </div>
       </header>
 
       {/* Main centered authentication card */}
-      <main className="relative z-10 flex-1 flex items-center justify-center px-4 sm:px-6 py-8 sm:py-12">
+      <main className="flex-1 flex items-center justify-center px-4 sm:px-6 py-8 sm:py-12">
         <div className="w-full max-w-[440px] space-y-5">
-          <div className="text-center space-y-2">
-            <h1 className="text-[24px] sm:text-[28px] font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] leading-[1.45]">
+          <div className="text-center space-y-2.5">
+            <div className="inline-flex items-center justify-center">
+              <BrandLogo size="lg" />
+            </div>
+            <h1 className="text-[23px] sm:text-[26px] font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] leading-[1.4]">
               {titleMap[mode]}
             </h1>
-            <p className="text-[14px] sm:text-[14.5px] text-[#334155] dark:text-[#CBD5E1] leading-[1.65]">
+            <p className="text-[13.5px] sm:text-[14px] text-[#475569] dark:text-[#CBD5E1] leading-[1.6]">
               {subtitleMap[mode]}
             </p>
           </div>
 
-          {/* Unconfigured environment warning (honest — never fakes login) */}
+          {/* Unconfigured environment warning */}
           {!isConfigured && (
             <div
               role="alert"
@@ -287,13 +287,13 @@ export function AuthScreen() {
             </div>
           )}
 
-          <div className="rounded-2xl bg-white dark:bg-[#131C2E] border border-[#DDE4F0] dark:border-[#273651] shadow-lg shadow-slate-900/5 dark:shadow-black/30 p-5 sm:p-7 space-y-5">
+          <div className="rounded-2xl bg-white dark:bg-[#121B2E] border border-[#DCE4F0] dark:border-[#24324B] surface-shadow p-5 sm:p-7 space-y-5">
             {/* Login / Register Tabs */}
             {(mode === 'login' || mode === 'register') && (
               <div
                 role="tablist"
                 aria-label={t.appName}
-                className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#EEF2FA] dark:bg-[#0D1524] border border-[#DDE4F0] dark:border-[#233047]"
+                className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#EEF2FA] dark:bg-[#0D1524] border border-[#DCE4F0] dark:border-[#24324B]"
               >
                 <button
                   type="button"
@@ -302,7 +302,7 @@ export function AuthScreen() {
                   onClick={() => switchMode('login')}
                   className={`min-h-[40px] rounded-lg text-[14px] font-semibold transition-all cursor-pointer ${
                     mode === 'login'
-                      ? 'bg-white dark:bg-[#1B2740] text-[#1D4ED8] dark:text-[#60A5FA] shadow-xs'
+                      ? 'bg-white dark:bg-[#1B2740] text-[#2563EB] dark:text-[#60A5FA] shadow-xs'
                       : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]'
                   }`}
                 >
@@ -315,7 +315,7 @@ export function AuthScreen() {
                   onClick={() => switchMode('register')}
                   className={`min-h-[40px] rounded-lg text-[14px] font-semibold transition-all cursor-pointer ${
                     mode === 'register'
-                      ? 'bg-white dark:bg-[#1B2740] text-[#047857] dark:text-[#34D399] shadow-xs'
+                      ? 'bg-white dark:bg-[#1B2740] text-[#059669] dark:text-[#34D399] shadow-xs'
                       : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]'
                   }`}
                 >
@@ -469,29 +469,29 @@ export function AuthScreen() {
                       ? authT.loggingIn
                       : authT.loginBtn
                     : mode === 'register'
-                    ? submitting
-                      ? authT.registering
-                      : authT.registerBtn
-                    : mode === 'forgot'
-                    ? submitting
-                      ? authT.sendingReset
-                      : authT.sendResetBtn
-                    : submitting
-                    ? authT.updatingPassword
-                    : authT.updatePasswordBtn}
+                      ? submitting
+                        ? authT.registering
+                        : authT.registerBtn
+                      : mode === 'forgot'
+                        ? submitting
+                          ? authT.sendingReset
+                          : authT.sendResetBtn
+                        : submitting
+                          ? authT.updatingPassword
+                          : authT.updatePasswordBtn}
                 </span>
               </Button>
             </form>
 
             {(mode === 'login' || mode === 'register') && (
-              <div className="pt-2 border-t border-[#DDE4F0] dark:border-[#273651] text-center text-[13.5px] text-[#334155] dark:text-[#CBD5E1]">
+              <div className="pt-2 border-t border-[#DCE4F0] dark:border-[#24324B] text-center text-[13.5px] text-[#334155] dark:text-[#CBD5E1]">
                 {mode === 'login' ? (
                   <>
                     <span>{authT.noAccountPrompt} </span>
                     <button
                       type="button"
                       onClick={() => switchMode('register')}
-                      className="font-bold text-[#047857] dark:text-[#34D399] hover:underline cursor-pointer"
+                      className="font-bold text-[#059669] dark:text-[#34D399] hover:underline cursor-pointer"
                     >
                       {authT.registerTab}
                     </button>
@@ -502,7 +502,7 @@ export function AuthScreen() {
                     <button
                       type="button"
                       onClick={() => switchMode('login')}
-                      className="font-bold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer"
+                      className="font-bold text-[#2563EB] dark:text-[#60A5FA] hover:underline cursor-pointer"
                     >
                       {authT.loginTab}
                     </button>
@@ -512,8 +512,8 @@ export function AuthScreen() {
             )}
           </div>
 
-          <p className="text-center text-[12.5px] text-[#475569] dark:text-[#94A3B8] leading-[1.6] px-2">
-            {authT.tagline}
+          <p className="text-center text-[12.5px] text-[#64748B] dark:text-[#94A3B8] leading-[1.6] px-2">
+            {BRAND_TAGLINE[language]}
           </p>
         </div>
       </main>

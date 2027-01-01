@@ -168,7 +168,7 @@ export function SettingsModule() {
       </Card>
 
       {/* Live Supabase Auth & Profile status */}
-      <Card className="space-y-4 bg-gradient-to-br from-blue-50/70 via-white to-indigo-50/40 dark:from-[#152138] dark:via-[#131C2E] dark:to-[#131E33]">
+      <Card className="space-y-4">
         <div className="flex items-start gap-3">
           <div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400 flex items-center justify-center shrink-0">
             <Database className="h-[18px] w-[18px]" />

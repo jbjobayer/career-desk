@@ -5,10 +5,10 @@ import { useStudy } from '../../context/StudyContext';
 import { useNotes } from '../../context/NotesContext';
 import type { JobStage } from '../../types/career';
 import { formatDateBD, localizeDigits } from '../../utils/formatters';
-import { SectionHeader } from '../ui/SectionHeader';
 import { Card } from '../ui/Card';
 import { ProgressBar } from '../ui/ProgressBar';
 import { SampleNotice } from '../ui/SampleNotice';
+import { SectionHeader } from '../ui/SectionHeader';
 
 const FUNNEL_STAGES: JobStage[] = [
   'not_applied',
@@ -30,7 +30,6 @@ function getLast7Days(): { iso: string; dayIndex: number }[] {
     const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
       d.getDate(),
     ).padStart(2, '0')}`;
-    // Map JS getDay() (0=Sun..6=Sat) to weekDays starting Sat (0=Sat,1=Sun..6=Fri)
     const dayIndex = (d.getDay() + 1) % 7;
     days.push({ iso, dayIndex });
   }
@@ -82,79 +81,67 @@ export function ProgressReportModule() {
         subtitle={t.modules.progress.subtitle}
       />
 
-      {/* 4 colorful summary metrics */}
+      {/* 4 Clean Summary Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <Card
-          hoverable
-          className="bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/40 dark:from-emerald-500/12 dark:via-[#131C2E] dark:to-teal-500/5 border-emerald-200/80 dark:border-emerald-500/25"
-        >
+        <Card>
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-[13px] font-semibold text-[#334155] dark:text-[#CBD5E1]">
+              <p className="text-[13px] font-semibold text-[#475569] dark:text-[#CBD5E1]">
                 {t.progress.summaryTotalStudy}
               </p>
-              <p className="mt-2 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
+              <p className="mt-2 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#059669] dark:text-emerald-300">
                 {localizeDigits(totalWeeklyHours, language)}
-                <span className="text-xs sm:text-sm font-medium text-[#475569] dark:text-[#94A3B8] ml-1 font-sans">
+                <span className="text-xs sm:text-sm font-medium text-[#64748B] dark:text-[#94A3B8] ml-1 font-sans">
                   {t.common.hoursShort}
                 </span>
               </p>
             </div>
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-xl bg-emerald-50 text-[#059669] dark:bg-emerald-500/15 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <Clock className="h-[18px] w-[18px]" />
             </div>
           </div>
         </Card>
-        <Card
-          hoverable
-          className="bg-gradient-to-br from-teal-50/90 via-white to-emerald-50/40 dark:from-teal-500/12 dark:via-[#131C2E] dark:to-emerald-500/5 border-teal-200/80 dark:border-teal-500/25"
-        >
+        <Card>
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-[13px] font-semibold text-[#334155] dark:text-[#CBD5E1]">
+              <p className="text-[13px] font-semibold text-[#475569] dark:text-[#CBD5E1]">
                 {t.progress.summaryAvgAccuracy}
               </p>
               <p className="mt-2 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-teal-700 dark:text-teal-300">
                 {localizeDigits(avgAccuracy, language)}%
               </p>
             </div>
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white shadow-sm flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-500/15 dark:text-teal-400 flex items-center justify-center shrink-0">
               <Target className="h-[18px] w-[18px]" />
             </div>
           </div>
         </Card>
-        <Card
-          hoverable
-          className="bg-gradient-to-br from-blue-50/90 via-white to-indigo-50/40 dark:from-blue-500/12 dark:via-[#131C2E] dark:to-indigo-500/5 border-blue-200/80 dark:border-blue-500/25"
-        >
+        <Card>
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-[13px] font-semibold text-[#334155] dark:text-[#CBD5E1]">
+              <p className="text-[13px] font-semibold text-[#475569] dark:text-[#CBD5E1]">
                 {t.progress.summaryApplications}
               </p>
-              <p className="mt-2 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-blue-700 dark:text-blue-300">
+              <p className="mt-2 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#2563EB] dark:text-blue-300">
                 {localizeDigits(jobs.length, language)}
               </p>
             </div>
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-xl bg-blue-50 text-[#2563EB] dark:bg-blue-500/15 dark:text-blue-400 flex items-center justify-center shrink-0">
               <Briefcase className="h-[18px] w-[18px]" />
             </div>
           </div>
         </Card>
-        <Card
-          hoverable
-          className="bg-gradient-to-br from-orange-50/90 via-white to-amber-50/40 dark:from-orange-500/12 dark:via-[#131C2E] dark:to-amber-500/5 border-orange-200/80 dark:border-orange-500/25"
-        >
+        <Card>
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-[13px] font-semibold text-[#334155] dark:text-[#CBD5E1]">
+              <p className="text-[13px] font-semibold text-[#475569] dark:text-[#CBD5E1]">
                 {t.progress.summaryNotes}
               </p>
-              <p className="mt-2 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-orange-700 dark:text-orange-300">
+              <p className="mt-2 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-orange-600 dark:text-orange-300">
                 {localizeDigits(supabaseNotes.length, language)}
               </p>
             </div>
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 text-white shadow-sm flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-xl bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-400 flex items-center justify-center shrink-0">
               <FileText className="h-[18px] w-[18px]" />
             </div>
           </div>
@@ -165,7 +152,7 @@ export function ProgressReportModule() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Card className="space-y-4 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[15.5px] font-bold text-[#0F172A] dark:text-[#F8FAFC] leading-[1.45] py-0.5 truncate">
+            <h2 className="text-[15.5px] font-bold text-[#0F172A] dark:text-[#F8FAFC] leading-[1.45] truncate">
               {t.progress.weeklyStudyTitle}
             </h2>
             <span className="text-xs font-semibold font-mono tabular-nums text-[#334155] dark:text-[#CBD5E1] whitespace-nowrap">
@@ -184,11 +171,11 @@ export function ProgressReportModule() {
                   </span>
                   <div className="w-full flex-1 flex items-end justify-center">
                     <div
-                      className="w-full max-w-[40px] rounded-t-lg bg-gradient-to-t from-blue-600 to-indigo-500 dark:from-blue-500 dark:to-indigo-400 transition-all duration-300 shadow-xs"
+                      className="w-full max-w-[40px] rounded-t-lg bg-[#2563EB] dark:bg-blue-500 transition-all duration-300"
                       style={{ height: `${entry.hours > 0 ? Math.max(heightPct, 10) : 4}%` }}
                     />
                   </div>
-                  <span className="text-xs font-semibold text-[#334155] dark:text-[#CBD5E1] leading-[1.4]">
+                  <span className="text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] leading-[1.4]">
                     {entry.label}
                   </span>
                 </div>
@@ -207,23 +194,23 @@ export function ProgressReportModule() {
               const count = jobs.filter((j) => j.stage === stage).length;
               const barColor =
                 stage === 'selected'
-                  ? 'bg-gradient-to-r from-emerald-500 to-green-500'
+                  ? 'bg-[#059669] dark:bg-emerald-500'
                   : stage === 'exam_attended'
-                  ? 'bg-gradient-to-r from-orange-500 to-amber-500'
-                  : stage === 'waiting_exam'
-                  ? 'bg-gradient-to-r from-purple-500 to-violet-500'
-                  : stage === 'in_progress'
-                  ? 'bg-gradient-to-r from-sky-500 to-blue-500'
-                  : stage === 'rejected'
-                  ? 'bg-gradient-to-r from-rose-500 to-red-500'
-                  : stage === 'not_applied'
-                  ? 'bg-slate-400 dark:bg-slate-500'
-                  : 'bg-gradient-to-r from-blue-600 to-indigo-500';
+                    ? 'bg-orange-500 dark:bg-orange-400'
+                    : stage === 'waiting_exam'
+                      ? 'bg-violet-600 dark:bg-violet-400'
+                      : stage === 'in_progress'
+                        ? 'bg-sky-500 dark:bg-sky-400'
+                        : stage === 'rejected'
+                          ? 'bg-rose-500 dark:bg-rose-400'
+                          : stage === 'not_applied'
+                            ? 'bg-slate-400 dark:bg-slate-500'
+                            : 'bg-[#2563EB] dark:bg-blue-500';
 
               return (
                 <div key={stage} className="space-y-1.5">
                   <div className="flex items-center justify-between text-[13px] gap-2">
-                    <span className="text-[#334155] dark:text-[#CBD5E1] font-semibold leading-[1.45] py-0.5 truncate">
+                    <span className="text-[#334155] dark:text-[#CBD5E1] font-semibold leading-[1.45] truncate">
                       {t.stages[stage]}
                     </span>
                     <span className="font-mono tabular-nums font-semibold text-[#0F172A] dark:text-[#F8FAFC] shrink-0">
@@ -245,7 +232,7 @@ export function ProgressReportModule() {
         </h2>
 
         {typingHistory.length === 0 ? (
-          <p className="text-[14px] text-[#334155] dark:text-[#CBD5E1] py-4">
+          <p className="text-[14px] text-[#475569] dark:text-[#CBD5E1] py-4">
             {t.common.noResults}
           </p>
         ) : (
@@ -263,11 +250,11 @@ export function ProgressReportModule() {
                     </span>
                     <div className="w-full flex-1 flex items-end justify-center">
                       <div
-                        className="w-full max-w-[44px] rounded-t-lg bg-gradient-to-t from-teal-600 to-emerald-400 dark:from-teal-500 dark:to-emerald-400 transition-all duration-300 shadow-xs"
+                        className="w-full max-w-[44px] rounded-t-lg bg-[#059669] dark:bg-emerald-500 transition-all duration-300"
                         style={{ height: `${Math.max(heightPct, 10)}%` }}
                       />
                     </div>
-                    <span className="text-xs font-mono tabular-nums text-[#334155] dark:text-[#CBD5E1] whitespace-nowrap">
+                    <span className="text-xs font-mono tabular-nums text-[#475569] dark:text-[#CBD5E1] whitespace-nowrap">
                       {formatDateBD(session.date, language).slice(0, 5)}
                     </span>
                   </div>

@@ -25,12 +25,12 @@ function getLast7Days(): { iso: string; dayIndex: number }[] {
 }
 
 const SUBJECT_BAR_COLORS = [
-  'bg-gradient-to-r from-emerald-500 to-teal-500',
-  'bg-gradient-to-r from-blue-600 to-indigo-500',
-  'bg-gradient-to-r from-violet-600 to-purple-500',
-  'bg-gradient-to-r from-orange-500 to-amber-500',
-  'bg-gradient-to-r from-sky-500 to-cyan-500',
-  'bg-gradient-to-r from-rose-500 to-pink-500',
+  'bg-[#059669] dark:bg-emerald-500',
+  'bg-[#2563EB] dark:bg-blue-500',
+  'bg-violet-600 dark:bg-violet-500',
+  'bg-orange-500 dark:bg-orange-400',
+  'bg-sky-600 dark:bg-sky-400',
+  'bg-rose-500 dark:bg-rose-400',
 ];
 
 interface StudyAnalyticsSectionProps {
@@ -311,7 +311,7 @@ export function StudyAnalyticsSection({
 
           <ProgressBar
             value={weeklyPct}
-            barClassName="bg-gradient-to-r from-blue-600 to-indigo-500"
+            barClassName="bg-[#2563EB] dark:bg-blue-500"
           />
         </div>
 
@@ -341,12 +341,12 @@ export function StudyAnalyticsSection({
                 </span>
                 <div className="w-full flex-1 flex items-end justify-center">
                   <div
-                    className={`w-full max-w-[38px] rounded-t-lg transition-all duration-300 shadow-xs ${
+                    className={`w-full max-w-[38px] rounded-t-lg transition-all duration-300 ${
                       hitGoal
-                        ? 'bg-gradient-to-t from-emerald-600 to-teal-400'
+                        ? 'bg-[#059669] dark:bg-emerald-500'
                         : isTodayBar
-                          ? 'bg-gradient-to-t from-violet-600 to-purple-400'
-                          : 'bg-gradient-to-t from-blue-600 to-indigo-400'
+                          ? 'bg-violet-600 dark:bg-violet-400'
+                          : 'bg-[#2563EB] dark:bg-blue-500'
                     }`}
                     style={{ height: `${entry.hours > 0 ? Math.max(heightPct, 10) : 4}%` }}
                   />

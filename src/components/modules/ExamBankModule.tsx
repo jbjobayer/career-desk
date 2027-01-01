@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { AlertCircle, Award, Loader2, RefreshCw } from 'lucide-react';
+import { Award, RefreshCw } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useExamBank } from '../../context/ExamBankContext';
 import { localizeDigits } from '../../utils/formatters';
-import { SectionHeader } from '../ui/SectionHeader';
-import { Card } from '../ui/Card';
-import { Button } from '../ui/Button';
-import { SegmentedControl } from '../ui/SegmentedControl';
+import { ExamHistoryTab } from '../exams/ExamHistoryTab';
 import { QuestionBankTab } from '../exams/QuestionBankTab';
 import { TakeExamTab } from '../exams/TakeExamTab';
-import { ExamHistoryTab } from '../exams/ExamHistoryTab';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { SectionHeader } from '../ui/SectionHeader';
+import { SegmentedControl } from '../ui/SegmentedControl';
+import { CardSkeleton } from '../ui/Skeleton';
+import { StateNotice } from '../ui/StateNotice';
 
 type ExamModuleTab = 'bank' | 'take' | 'history';
 
@@ -30,21 +32,21 @@ export function ExamBankModule() {
         }
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="rounded-xl bg-violet-50 dark:bg-violet-500/15 border border-violet-200/70 dark:border-violet-500/30 px-3 py-2 text-xs font-medium text-violet-700 dark:text-violet-300">
-              {language === 'bn' ? 'মোট MCQ' : 'MCQs'}:{' '}
-              <span className="font-mono tabular-nums font-bold text-violet-900 dark:text-violet-100 ml-1">
+            <Badge tone="purple" className="px-3 py-1.5 text-xs">
+              <span>{language === 'bn' ? 'মোট MCQ' : 'MCQs'}:</span>
+              <span className="font-mono tabular-nums font-bold">
                 {isLoading || error ? '—' : localizeDigits(stats.totalQuestions, language)}
               </span>
-            </div>
-            <div className="rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/70 dark:border-emerald-500/30 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1.5">
+            </Badge>
+            <Badge tone="emerald" className="px-3 py-1.5 text-xs">
               <Award className="h-3.5 w-3.5" />
               <span>{language === 'bn' ? 'সেরা স্কোর' : 'Best'}:</span>
-              <span className="font-mono tabular-nums font-bold text-emerald-900 dark:text-emerald-100">
+              <span className="font-mono tabular-nums font-bold">
                 {isLoading || error
                   ? '—'
                   : `${localizeDigits(stats.bestScorePercent.toFixed(0), language)}%`}
               </span>
-            </div>
+            </Badge>
           </div>
         }
       />
@@ -85,34 +87,22 @@ export function ExamBankModule() {
       </div>
 
       {isLoading ? (
-        <Card className="py-12 flex flex-col items-center justify-center gap-3 text-sm text-[#334155] dark:text-[#CBD5E1]">
-          <Loader2 className="h-5 w-5 animate-spin text-violet-600 dark:text-violet-400" />
-          <span>
-            {language === 'bn'
-              ? 'Supabase থেকে প্রশ্নব্যাংক ও পরীক্ষার তথ্য লোড হচ্ছে…'
-              : 'Loading Question Bank and exam history from Supabase…'}
-          </span>
-        </Card>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <CardSkeleton rows={4} />
+          <CardSkeleton rows={4} />
+        </div>
       ) : error ? (
-        <Card className="space-y-3 border-rose-200 dark:border-rose-500/35 bg-rose-50/60 dark:bg-rose-950/20">
-          <div className="flex items-start gap-2.5 text-sm text-rose-800 dark:text-rose-200">
-            <AlertCircle className="h-5 w-5 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-            <div className="space-y-1 min-w-0">
-              <p className="font-bold">
-                {language === 'bn'
-                  ? 'Exam & Question Bank লোড করা যায়নি'
-                  : 'Unable to load Exam & Question Bank'}
-              </p>
-              <p className="break-words text-[13.5px] leading-relaxed">{error}</p>
-            </div>
-          </div>
-          <div>
-            <Button variant="secondary" size="sm" onClick={() => void refreshExamBank()}>
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>{language === 'bn' ? 'আবার চেষ্টা করুন' : 'Retry'}</span>
-            </Button>
-          </div>
-        </Card>
+        <StateNotice
+          tone="error"
+          title={
+            language === 'bn'
+              ? 'Exam & Question Bank লোড করা যায়নি'
+              : 'Unable to load Exam & Question Bank'
+          }
+          message={error}
+          retryLabel={language === 'bn' ? 'আবার চেষ্টা করুন' : 'Retry'}
+          onRetry={() => void refreshExamBank()}
+        />
       ) : activeTab === 'bank' ? (
         <QuestionBankTab />
       ) : activeTab === 'take' ? (

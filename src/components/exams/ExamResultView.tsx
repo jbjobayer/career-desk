@@ -57,7 +57,7 @@ export function ExamResultView({ attempt, answers, onBack, backLabel }: ExamResu
       <Card className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <span className="h-12 w-12 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <span className="h-11 w-11 rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400 flex items-center justify-center shrink-0">
               <Trophy className="h-6 w-6" />
             </span>
             <div>
@@ -89,10 +89,10 @@ export function ExamResultView({ attempt, answers, onBack, backLabel }: ExamResu
           value={attempt.percentage}
           barClassName={
             attempt.percentage >= 80
-              ? 'bg-gradient-to-r from-emerald-500 to-teal-500'
+              ? 'bg-[#059669] dark:bg-emerald-500'
               : attempt.percentage >= 50
-              ? 'bg-gradient-to-r from-blue-500 to-indigo-500'
-              : 'bg-gradient-to-r from-rose-500 to-orange-500'
+              ? 'bg-[#2563EB] dark:bg-blue-500'
+              : 'bg-rose-500 dark:bg-rose-400'
           }
         />
 

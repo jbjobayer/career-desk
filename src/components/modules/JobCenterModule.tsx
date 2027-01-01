@@ -2,12 +2,10 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   Briefcase,
-  CheckCircle2,
   Loader2,
   Pencil,
   Plus,
   RefreshCw,
-  Search,
   Trash2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -19,13 +17,17 @@ import {
   getDaysRemaining,
   getTodayIsoDate,
 } from '../../utils/formatters';
-import { SectionHeader } from '../ui/SectionHeader';
-import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
-import { Field, Input, Select, Textarea } from '../ui/Input';
-import { SegmentedControl } from '../ui/SegmentedControl';
+import { Card } from '../ui/Card';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { EmptyState } from '../ui/EmptyState';
+import { Field, Input, Select, Textarea } from '../ui/Input';
 import { Modal } from '../ui/Modal';
+import { SearchInput } from '../ui/SearchInput';
+import { SectionHeader } from '../ui/SectionHeader';
+import { SegmentedControl } from '../ui/SegmentedControl';
+import { CardSkeleton } from '../ui/Skeleton';
+import { StateNotice } from '../ui/StateNotice';
 
 const STAGES: JobStage[] = [
   'not_applied',
@@ -56,7 +58,7 @@ function stageBadgeClass(stage: JobStage): string {
     case 'exam_attended':
       return 'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-500/20 dark:text-orange-200 dark:border-orange-500/35';
     case 'waiting_exam':
-      return 'bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-500/20 dark:text-purple-200 dark:border-purple-500/35';
+      return 'bg-violet-50 text-violet-800 border-violet-200 dark:bg-violet-500/20 dark:text-violet-200 dark:border-violet-500/35';
     case 'applied':
       return 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-500/20 dark:text-blue-200 dark:border-blue-500/35';
     case 'in_progress':
@@ -77,7 +79,7 @@ function categoryBadgeClass(category: JobCategory): string {
     case 'bank':
       return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300';
     case 'ntrca':
-      return 'bg-purple-50 text-purple-700 dark:bg-purple-500/15 dark:text-purple-300';
+      return 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300';
     case 'primary':
       return 'bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300';
     case 'operator':
@@ -351,71 +353,27 @@ export function JobCenterModule() {
 
       {/* Error / Missing table banner */}
       {error && (
-        <div
-          role="alert"
-          className="rounded-2xl border border-rose-300 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-950/35 p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-[13.5px] text-rose-900 dark:text-rose-100 leading-[1.6]"
-        >
-          <div className="flex items-start gap-2.5 min-w-0">
-            <AlertCircle className="h-5 w-5 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-            <div className="space-y-1 min-w-0">
-              {missingTable && (
-                <p className="font-bold text-rose-950 dark:text-rose-100">
-                  {t.jobs.missingTableTitle}
-                </p>
-              )}
-              <p className="break-words">{error}</p>
-              {missingTable && (
-                <p className="text-xs text-rose-800 dark:text-rose-200/90 break-words">
-                  {t.jobs.missingTableHint}
-                </p>
-              )}
-            </div>
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void refreshJobs()}
-            className="shrink-0 self-start"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>{t.jobs.retry}</span>
-          </Button>
-        </div>
+        <StateNotice
+          tone="error"
+          title={missingTable ? t.jobs.missingTableTitle : undefined}
+          message={missingTable ? `${error} — ${t.jobs.missingTableHint}` : error}
+          retryLabel={t.jobs.retry}
+          onRetry={() => void refreshJobs()}
+        />
       )}
 
       {/* Action feedback alerts */}
-      {actionError && !error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-300 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-950/35 px-4 py-3 text-[13.5px] font-medium text-rose-900 dark:text-rose-100 flex items-start gap-2 leading-[1.6]"
-        >
-          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-          <span>{actionError}</span>
-        </div>
-      )}
-
-      {actionSuccess && (
-        <div
-          role="status"
-          className="rounded-xl border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/35 px-4 py-3 text-[13.5px] font-medium text-emerald-950 dark:text-emerald-100 flex items-start gap-2 leading-[1.6]"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
-          <span>{actionSuccess}</span>
-        </div>
-      )}
+      {actionError && !error && <StateNotice tone="error" message={actionError} />}
+      {actionSuccess && <StateNotice tone="success" message={actionSuccess} />}
 
       {/* Search + Sector filter + Deadline sort */}
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-        <div className="relative sm:col-span-5 lg:col-span-5">
-          <Search className="h-4 w-4 text-[#475569] dark:text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.common.search}
-            className="pl-10 h-11 text-[14px]"
-          />
-        </div>
+        <SearchInput
+          value={query}
+          onChange={setQuery}
+          placeholder={t.common.search}
+          className="sm:col-span-5 lg:col-span-5"
+        />
 
         <div className="sm:col-span-4 lg:col-span-4">
           <Select
@@ -447,7 +405,7 @@ export function JobCenterModule() {
         </div>
       </div>
 
-      {/* Stage filter bar (scrollable internally so mobile page never overflows) */}
+      {/* Stage filter bar */}
       <SegmentedControl
         ariaLabel={t.jobs.stage}
         options={filterOptions}
@@ -458,11 +416,9 @@ export function JobCenterModule() {
       {/* Applications table / mobile stacked list */}
       <Card padded={false} className="overflow-hidden">
         {isLoading ? (
-          <div className="py-14 px-5 flex flex-col items-center justify-center gap-3 text-center">
-            <Loader2 className="h-7 w-7 animate-spin text-blue-600 dark:text-blue-400" />
-            <p className="text-[14px] font-medium text-[#334155] dark:text-[#CBD5E1]">
-              {t.jobs.loadingJobs}
-            </p>
+          <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-3">
+            <CardSkeleton rows={3} />
+            <CardSkeleton rows={3} />
           </div>
         ) : filteredJobs.length === 0 ? (
           <EmptyState
@@ -478,7 +434,7 @@ export function JobCenterModule() {
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#DDE4F0] dark:border-[#273651] bg-[#F5F8FD] dark:bg-[#0E1626]/80 text-[13px] font-semibold text-[#334155] dark:text-[#CBD5E1]">
+                  <tr className="border-b border-[#DCE4F0] dark:border-[#24324B] bg-[#F8FAFE] dark:bg-[#0E1626] text-[13px] font-semibold text-[#334155] dark:text-[#CBD5E1]">
                     <th className="py-3.5 px-5">{t.jobs.role}</th>
                     <th className="py-3.5 px-4">{t.jobs.jobCategory}</th>
                     <th className="py-3.5 px-4">{t.jobs.stage}</th>
@@ -487,14 +443,14 @@ export function JobCenterModule() {
                     <th className="py-3.5 px-5 text-right">{t.common.actions}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E4E9F2] dark:divide-[#273651]">
+                <tbody className="divide-y divide-[#E4EAF3] dark:divide-[#24324B]">
                   {filteredJobs.map((job) => (
                     <tr
                       key={job.id}
-                      className="hover:bg-[#F5F8FE] dark:hover:bg-[#19243A] transition-colors duration-150"
+                      className="hover:bg-[#F6F8FC] dark:hover:bg-[#19243A] transition-colors duration-150"
                     >
                       <td className="py-4 px-5 max-w-[320px]">
-                        <div className="text-[15px] font-semibold leading-[1.55] text-[#0F172A] dark:text-[#F8FAFC]">
+                        <div className="text-[15px] font-semibold leading-[1.5] text-[#0F172A] dark:text-[#F8FAFC]">
                           {job.role}
                         </div>
                         <div className="mt-1 text-[13px] leading-[1.5] text-[#334155] dark:text-[#CBD5E1] flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -504,14 +460,14 @@ export function JobCenterModule() {
                               <span className="text-[#94A3B8]" aria-hidden="true">
                                 ·
                               </span>
-                              <span className="text-[#475569] dark:text-[#94A3B8]">
+                              <span className="text-[#64748B] dark:text-[#94A3B8]">
                                 {job.location}
                               </span>
                             </>
                           )}
                         </div>
                         {job.source && (
-                          <div className="mt-0.5 text-xs text-[#475569] dark:text-[#94A3B8]">
+                          <div className="mt-0.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
                             {job.source}
                           </div>
                         )}
@@ -525,7 +481,7 @@ export function JobCenterModule() {
                           {t.jobCategories[job.jobCategory]}
                         </span>
                         {job.grade && (
-                          <div className="mt-1 text-xs text-[#475569] dark:text-[#94A3B8]">
+                          <div className="mt-1 text-xs text-[#64748B] dark:text-[#94A3B8]">
                             {job.grade}
                           </div>
                         )}
@@ -547,14 +503,14 @@ export function JobCenterModule() {
                               <option
                                 key={stage}
                                 value={stage}
-                                className="bg-white text-[#0F172A] dark:bg-[#131C2E] dark:text-[#F8FAFC]"
+                                className="bg-white text-[#0F172A] dark:bg-[#121B2E] dark:text-[#F8FAFC]"
                               >
                                 {t.stages[stage]}
                               </option>
                             ))}
                           </select>
                           {updatingStatusId === job.id && (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600 dark:text-blue-400" />
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2563EB] dark:text-blue-400" />
                           )}
                         </div>
                       </td>
@@ -604,11 +560,10 @@ export function JobCenterModule() {
               </table>
             </div>
 
-            {/* Mobile stacked circular cards */}
-            <div className="md:hidden divide-y divide-[#DDE4F0] dark:divide-[#273651]">
+            {/* Mobile stacked cards */}
+            <div className="md:hidden divide-y divide-[#DCE4F0] dark:divide-[#24324B]">
               {filteredJobs.map((job) => (
                 <div key={job.id} className="p-4 sm:p-5 space-y-3 min-w-0">
-                  {/* Sector & deadline countdown row */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
                       className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold leading-[1.4] ${categoryBadgeClass(
@@ -631,24 +586,22 @@ export function JobCenterModule() {
                     )}
                   </div>
 
-                  {/* Role & organization hierarchy */}
                   <div className="space-y-1">
-                    <h3 className="text-[16px] font-bold text-[#0F172A] dark:text-[#F8FAFC] leading-[1.55] break-words">
+                    <h3 className="text-[16px] font-bold text-[#0F172A] dark:text-[#F8FAFC] leading-[1.5] break-words">
                       {job.role}
                     </h3>
-                    <p className="text-[13.5px] text-[#334155] dark:text-[#CBD5E1] leading-[1.55] break-words">
+                    <p className="text-[13.5px] text-[#334155] dark:text-[#CBD5E1] leading-[1.5] break-words">
                       {job.company}
                       {job.location ? ` · ${job.location}` : ''}
                     </p>
                     {job.source && (
-                      <p className="text-xs text-[#475569] dark:text-[#94A3B8] leading-[1.5]">
+                      <p className="text-xs text-[#64748B] dark:text-[#94A3B8] leading-[1.5]">
                         {job.source}
                       </p>
                     )}
                   </div>
 
-                  {/* Deadline date & salary meta */}
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-[#475569] dark:text-[#94A3B8] pt-0.5">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-[#64748B] dark:text-[#94A3B8] pt-0.5">
                     <span>
                       {t.jobs.deadline}:{' '}
                       <span className="font-mono tabular-nums font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
@@ -662,8 +615,7 @@ export function JobCenterModule() {
                     )}
                   </div>
 
-                  {/* Interactive status + Edit/Delete buttons */}
-                  <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[#EDF1F8] dark:border-[#1E2A40]">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[#E4EAF3] dark:border-[#1E2A40]">
                     <div className="inline-flex items-center gap-1.5">
                       <select
                         aria-label={`${t.jobs.stage} — ${job.role}`}
@@ -680,14 +632,14 @@ export function JobCenterModule() {
                           <option
                             key={stage}
                             value={stage}
-                            className="bg-white text-[#0F172A] dark:bg-[#131C2E] dark:text-[#F8FAFC]"
+                            className="bg-white text-[#0F172A] dark:bg-[#121B2E] dark:text-[#F8FAFC]"
                           >
                             {t.stages[stage]}
                           </option>
                         ))}
                       </select>
                       {updatingStatusId === job.id && (
-                        <Loader2 className="h-4 w-4 animate-spin text-blue-600 dark:text-blue-400" />
+                        <Loader2 className="h-4 w-4 animate-spin text-[#2563EB] dark:text-blue-400" />
                       )}
                     </div>
 
@@ -868,55 +820,25 @@ export function JobCenterModule() {
         </form>
       </Modal>
 
-      {/* Delete Confirmation Modal */}
-      <Modal
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
         open={Boolean(deleteTarget)}
         onClose={() => {
           if (!deleting) setDeleteTarget(null);
         }}
+        onConfirm={() => void confirmDelete()}
         title={t.jobs.deleteConfirmTitle}
-        maxWidth="max-w-md"
-        footer={
-          <>
-            <Button
-              variant="secondary"
-              onClick={() => setDeleteTarget(null)}
-              disabled={deleting}
-            >
-              {t.common.cancel}
-            </Button>
-            <Button
-              variant="danger"
-              onClick={() => void confirmDelete()}
-              disabled={deleting}
-            >
-              {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>{deleting ? t.jobs.deletingJob : t.common.delete}</span>
-            </Button>
-          </>
+        description={
+          deleteTarget
+            ? `${t.jobs.deleteConfirmDesc} (${deleteTarget.role} — ${deleteTarget.company})${
+                deleteError ? ` — ${deleteError}` : ''
+              }`
+            : t.jobs.deleteConfirmDesc
         }
-      >
-        <div className="space-y-3 text-[14px] text-[#334155] dark:text-[#CBD5E1] leading-[1.6]">
-          <p>{t.jobs.deleteConfirmDesc}</p>
-          {deleteTarget && (
-            <div className="rounded-xl border border-[#DDE4F0] dark:border-[#273651] bg-[#F8FAFE] dark:bg-[#0E1626] p-3">
-              <p className="font-bold text-[#0F172A] dark:text-[#F8FAFC]">{deleteTarget.role}</p>
-              <p className="text-[13px] text-[#475569] dark:text-[#94A3B8]">
-                {deleteTarget.company}
-              </p>
-            </div>
-          )}
-          {deleteError && (
-            <div
-              role="alert"
-              className="rounded-xl border border-rose-300 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-950/35 px-3.5 py-2.5 text-[13px] font-medium text-rose-900 dark:text-rose-100 flex items-start gap-2"
-            >
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-              <span>{deleteError}</span>
-            </div>
-          )}
-        </div>
-      </Modal>
+        confirmLabel={deleting ? t.jobs.deletingJob : t.common.delete}
+        cancelLabel={t.common.cancel}
+        busy={deleting}
+      />
     </div>
   );
 }

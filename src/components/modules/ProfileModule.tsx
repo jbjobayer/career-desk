@@ -168,7 +168,7 @@ export function ProfileModule() {
       />
 
       {/* Profile identity summary */}
-      <Card className="bg-gradient-to-br from-blue-50/85 via-white to-sky-50/60 dark:from-[#162238] dark:via-[#131C2E] dark:to-[#132036]">
+      <Card>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
             <Avatar name={displayName} size="lg" />

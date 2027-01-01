@@ -95,8 +95,8 @@ export function AIAssistantModule() {
                   <div
                     className={`max-w-[92%] sm:max-w-[85%] rounded-2xl px-4 py-3 text-[14.5px] leading-[1.7] whitespace-pre-line break-words shadow-xs ${
                       msg.role === 'user'
-                        ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white'
-                        : 'bg-[#F1F5FD] text-[#0F172A] dark:bg-[#19243A] dark:text-[#F8FAFC] border border-[#DDE4F0] dark:border-[#273651]'
+                        ? 'bg-[#2563EB] text-white'
+                        : 'bg-[#F8FAFC] text-[#0F172A] dark:bg-[#19243A] dark:text-[#F8FAFC] border border-[#DCE4F0] dark:border-[#24324B]'
                     }`}
                   >
                     {msg.content}

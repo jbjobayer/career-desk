@@ -22,13 +22,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [mobileMenuOpen, setMobileMenuOpen]);
 
   return (
-    <div className="min-h-screen flex w-full max-w-full overflow-x-clip bg-[#F2F5FB] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC]">
+    <div className="min-h-[100dvh] flex w-full max-w-full overflow-x-clip bg-[#F6F8FC] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC]">
       {/* Desktop persistent collapsible sidebar */}
-      <div className="hidden lg:block sticky top-0 h-screen shrink-0 z-20">
+      <div className="hidden lg:block sticky top-0 h-[100dvh] shrink-0 z-20">
         <Sidebar />
       </div>
 
-      {/* Mobile slide-over drawer */}
+      {/* Mobile slide-over navigation drawer (More menu) */}
       <div
         className={`lg:hidden fixed inset-0 z-50 transition-opacity duration-200 ${
           mobileMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
@@ -36,11 +36,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-hidden={!mobileMenuOpen}
       >
         <div
-          className="absolute inset-0 bg-[#0B1120]/55 dark:bg-black/75 backdrop-blur-[2px]"
+          className="absolute inset-0 bg-[#0B1120]/50 dark:bg-black/70 backdrop-blur-[2px]"
           onClick={() => setMobileMenuOpen(false)}
         />
         <div
-          className={`relative h-full w-[284px] transition-transform duration-200 ease-out ${
+          className={`relative h-full w-[290px] max-w-[86vw] transition-transform duration-200 ease-out ${
             mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -52,7 +52,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex-1 flex flex-col min-w-0">
         <TopBar />
         <OfflineBanner />
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-28 lg:pb-12 w-full max-w-[1280px] mx-auto min-w-0">
+        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 lg:pb-10 w-full max-w-[1280px] mx-auto min-w-0">
           {children}
         </main>
       </div>

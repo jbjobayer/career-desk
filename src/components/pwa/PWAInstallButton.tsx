@@ -55,7 +55,7 @@ export function PWAInstallButton() {
         disabled={isInstalling}
         aria-label={isBn ? 'অ্যাপ ইনস্টল করুন' : 'Install Career Desk app'}
         title={isBn ? 'অ্যাপ ইনস্টল করুন (Home Screen-এ যুক্ত করুন)' : 'Install Career Desk'}
-        className="h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-xl inline-flex items-center gap-1.5 text-[13px] font-semibold bg-gradient-to-r from-[#2563EB] to-[#4F46E5] text-white shadow-sm shadow-blue-600/20 hover:from-[#1D4ED8] hover:to-[#4338CA] active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+        className="h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-xl inline-flex items-center gap-1.5 text-[13px] font-semibold bg-[#2563EB] text-white shadow-xs hover:bg-[#1D4ED8] active:scale-[0.99] transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
       >
         <Download className="h-4 w-4 shrink-0" strokeWidth={2.2} />
         <span className="hidden sm:inline">{fullLabel}</span>

@@ -8,7 +8,7 @@ interface CardProps {
 }
 
 /**
- * Elevated modern surface container with soft shadow, rounded corners, and crisp hairline border.
+ * Elevated Modern Professional surface container with crisp hairline border and subtle shadow.
  */
 export function Card({
   children,
@@ -18,8 +18,8 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={`bg-white dark:bg-[#131C2E] border border-[#DDE4F0] dark:border-[#273651] rounded-2xl surface-shadow transition-all duration-200 ${
-        hoverable ? 'surface-shadow-hover hover:-translate-y-0.5 hover:border-[#C5D1E3] dark:hover:border-[#374B6D]' : ''
+      className={`bg-white dark:bg-[#121B2E] border border-[#E2E8F0] dark:border-[#24324D] rounded-2xl surface-shadow transition-all duration-200 ${
+        hoverable ? 'surface-shadow-hover hover:-translate-y-0.5 hover:border-[#CBD5E1] dark:hover:border-[#36496C]' : ''
       } ${padded ? 'p-4 sm:p-5 lg:p-6' : ''} ${className}`}
     >
       {children}

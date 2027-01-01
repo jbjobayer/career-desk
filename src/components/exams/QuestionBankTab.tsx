@@ -318,7 +318,7 @@ export function QuestionBankTab() {
   return (
     <div className="space-y-5 min-w-0">
       {/* Quick 4-Method Creation Trigger Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-violet-200/80 dark:border-violet-500/30 bg-gradient-to-r from-violet-50/90 via-white to-indigo-50/70 dark:from-violet-500/15 dark:via-[#131C2E] dark:to-indigo-500/10 p-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#DCE4F0] dark:border-[#24324B] bg-white dark:bg-[#121B2E] p-4 surface-shadow">
         <div className="space-y-0.5">
           <p className="text-[14.5px] font-bold text-[#0F172A] dark:text-[#F8FAFC]">
             {language === 'bn'
