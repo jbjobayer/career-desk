@@ -4,65 +4,94 @@ export const BRAND_TAGLINE = {
 } as const;
 
 interface BrandLogoProps {
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
+  variant?: 'mark' | 'full';
   className?: string;
 }
 
-const SIZE_BOX: Record<'sm' | 'md' | 'lg', string> = {
-  sm: 'h-8 w-8 rounded-lg',
-  md: 'h-9 w-9 rounded-xl',
-  lg: 'h-12 w-12 rounded-2xl',
+interface BrandWordmarkProps {
+  className?: string;
+}
+
+const MARK_SIZE_CLASS: Record<'sm' | 'md' | 'lg' | 'xl', string> = {
+  sm: 'h-8 w-8',
+  md: 'h-9 w-9',
+  lg: 'h-14 w-14',
+  xl: 'h-20 w-20 sm:h-24 sm:w-24',
 };
 
-const SIZE_SVG: Record<'sm' | 'md' | 'lg', number> = {
-  sm: 18,
-  md: 20,
-  lg: 26,
+const FULL_MARK_SIZE_CLASS: Record<'sm' | 'md' | 'lg' | 'xl', string> = {
+  sm: 'h-10 w-10',
+  md: 'h-14 w-14',
+  lg: 'h-[76px] w-[76px] sm:h-[84px] sm:w-[84px]',
+  xl: 'h-24 w-24 sm:h-28 sm:w-28',
+};
+
+const FULL_WORD_TEXT_CLASS: Record<'sm' | 'md' | 'lg' | 'xl', string> = {
+  sm: 'text-[13px]',
+  md: 'text-[15px]',
+  lg: 'text-[18px] sm:text-[19px]',
+  xl: 'text-[21px] sm:text-[23px]',
 };
 
 /**
- * Clean geometric brand mark representing Career Desk (structured desk/briefcase + upward productivity check).
+ * Single-line Career Desk wordmark with Navy Blue "Career" and Royal Blue "Desk".
  */
-export function BrandLogo({ size = 'md', className = '' }: BrandLogoProps) {
-  const px = SIZE_SVG[size];
+export function BrandWordmark({ className = '' }: BrandWordmarkProps) {
+  return (
+    <span className={`inline-flex items-baseline gap-1 font-extrabold tracking-tight whitespace-nowrap ${className}`}>
+      <span className="text-[#001B5E] dark:text-[#F8FAFC]">Career</span>
+      <span className="text-[#005CE6] dark:text-[#60A5FA]">Desk</span>
+    </span>
+  );
+}
+
+/**
+ * Official Career Desk brand logo:
+ * - variant="mark": Compact C + Graduation Cap + Person + Green Check emblem (Header, Sidebar, Collapsed Nav)
+ * - variant="full": Emblem centered above single-line "Career Desk" wordmark (Auth, Splash)
+ */
+export function BrandLogo({
+  size = 'md',
+  variant = 'mark',
+  className = '',
+}: BrandLogoProps) {
+  if (variant === 'full') {
+    return (
+      <div
+        className={`inline-flex flex-col items-center select-none ${className}`}
+      >
+        <div className="rounded-2xl dark:bg-white dark:p-2 dark:shadow-sm transition-colors">
+          <img
+            src="/career-desk-mark.png"
+            alt="Career Desk"
+            className={`${FULL_MARK_SIZE_CLASS[size]} aspect-square object-contain shrink-0 block`}
+          />
+        </div>
+        <div className="mt-1.5 flex items-center justify-center gap-2">
+          <span
+            aria-hidden="true"
+            className="h-[2px] w-5 sm:w-7 rounded-full bg-gradient-to-r from-transparent to-[#002B7A] dark:to-[#60A5FA]"
+          />
+          <BrandWordmark className={`${FULL_WORD_TEXT_CLASS[size]} leading-none`} />
+          <span
+            aria-hidden="true"
+            className="h-[2px] w-5 sm:w-7 rounded-full bg-gradient-to-l from-transparent to-[#005CE6] dark:to-[#60A5FA]"
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <span
-      className={`${SIZE_BOX[size]} bg-[#2563EB] dark:bg-[#3B82F6] text-white flex items-center justify-center shrink-0 shadow-xs ${className}`}
-      aria-hidden="true"
+      className={`inline-flex items-center justify-center shrink-0 rounded-xl dark:bg-white dark:p-1 dark:shadow-xs ${className}`}
     >
-      <svg
-        width={px}
-        height={px}
-        viewBox="0 0 24 24"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        {/* Top briefcase handle */}
-        <path
-          d="M9 6.2V5C9 4.17 9.67 3.5 10.5 3.5H13.5C14.33 3.5 15 4.17 15 5V6.2"
-          stroke="white"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-        />
-        {/* Structured desk / portfolio body */}
-        <rect
-          x="3.5"
-          y="6.5"
-          width="17"
-          height="13.5"
-          rx="3"
-          stroke="white"
-          strokeWidth="1.9"
-        />
-        {/* Emerald productivity check / upward progress */}
-        <path
-          d="M8 13.5L10.8 16L16.2 10.4"
-          stroke="#6EE7B7"
-          strokeWidth="2.1"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <img
+        src="/career-desk-mark.png"
+        alt="Career Desk"
+        className={`${MARK_SIZE_CLASS[size]} aspect-square object-contain shrink-0 block`}
+      />
     </span>
   );
 }

@@ -17,7 +17,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { AUTH_TRANSLATIONS } from '../../i18n/authTranslations';
-import { BRAND_TAGLINE, BrandLogo } from '../ui/BrandLogo';
+import { BRAND_TAGLINE, BrandLogo, BrandWordmark } from '../ui/BrandLogo';
 import { Button } from '../ui/Button';
 import { Field, Input } from '../ui/Input';
 
@@ -221,8 +221,8 @@ export function AuthScreen() {
         <div className="flex items-center gap-2.5 min-w-0">
           <BrandLogo size="md" />
           <div className="min-w-0">
-            <span className="block text-[16px] font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] truncate leading-tight">
-              Career Desk
+            <span className="block text-[16px] whitespace-nowrap truncate leading-tight">
+              <BrandWordmark />
             </span>
             <span className="block text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] truncate leading-tight">
               {t.appName}
@@ -260,9 +260,9 @@ export function AuthScreen() {
         <div className="w-full max-w-[440px] space-y-5">
           <div className="text-center space-y-2.5">
             <div className="inline-flex items-center justify-center">
-              <BrandLogo size="lg" />
+              <BrandLogo variant="full" size="lg" />
             </div>
-            <h1 className="text-[23px] sm:text-[26px] font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] leading-[1.4]">
+            <h1 className="text-[22px] sm:text-[25px] font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] leading-[1.4]">
               {titleMap[mode]}
             </h1>
             <p className="text-[13.5px] sm:text-[14px] text-[#475569] dark:text-[#CBD5E1] leading-[1.6]">

@@ -1,22 +1,90 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Career Desk">
   <defs>
-    <linearGradient id="cd-bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#2563EB" />
-      <stop offset="55%" stop-color="#3B4CE8" />
-      <stop offset="100%" stop-color="#4F46E5" />
+    <linearGradient id="cd-cap-grad" x1="120" y1="60" x2="360" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#001A57" />
+      <stop offset="50%" stop-color="#005CE6" />
+      <stop offset="100%" stop-color="#00236B" />
     </linearGradient>
-    <linearGradient id="cd-shine" x1="0" y1="0" x2="0" y2="256" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.20" />
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    <linearGradient id="cd-c-grad" x1="280" y1="130" x2="170" y2="430" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0060EB" />
+      <stop offset="48%" stop-color="#0044B8" />
+      <stop offset="100%" stop-color="#001B5B" />
     </linearGradient>
+    <linearGradient id="cd-head-grad" x1="245" y1="200" x2="295" y2="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#005CE6" />
+      <stop offset="100%" stop-color="#001E62" />
+    </linearGradient>
+    <linearGradient id="cd-green-grad" x1="238" y1="380" x2="430" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#009E1B" />
+      <stop offset="60%" stop-color="#08B824" />
+      <stop offset="100%" stop-color="#19C932" />
+    </linearGradient>
+    <mask id="cd-c-cutout">
+      <rect width="512" height="512" fill="white" />
+      <!-- Crisp white separation notch around the bottom tip of the green check mark -->
+      <path
+        d="M236 330 L262 418 L302 356 L278 332 Z"
+        fill="black"
+      />
+    </mask>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#cd-bg)" />
-  <rect width="512" height="256" rx="112" fill="url(#cd-shine)" />
-  <!-- Stylized Briefcase / Career Desk mark -->
-  <g fill="none" stroke="#FFFFFF" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M196 178v-28c0-16.569 13.431-30 30-30h60c16.569 0 30 13.431 30 30v28" />
-    <rect x="116" y="178" width="280" height="202" rx="34" />
-    <path d="M116 266c44 26 92 38 140 38s96-12 140-38" />
+
+  <!-- Graduation Cap -->
+  <g>
+    <!-- Mortarboard top diamond -->
+    <path
+      d="M256 54 L94 114 C90 115.5 90 120.5 94 122 L256 178 L418 122 C422 120.5 422 115.5 418 114 Z"
+      fill="url(#cd-cap-grad)"
+    />
+    <!-- Subtle inner sheen highlight line on mortarboard matching reference -->
+    <path
+      d="M254 96 L358 134"
+      stroke="#FFFFFF"
+      stroke-width="3.5"
+      stroke-linecap="round"
+      opacity="0.92"
+    />
+    <!-- Cap skull base curved to sit cleanly above the C with clear gap -->
+    <path
+      d="M154 146 L154 180 C184 152 219 138 256 138 C293 138 328 152 358 180 L358 146 L256 182 Z"
+      fill="#002169"
+    />
+    <!-- Hanging tassel on right -->
+    <rect x="380" y="132" width="7" height="40" rx="3.5" fill="#001D5E" />
+    <circle cx="383.5" cy="176" r="9.5" fill="#001D5E" />
+    <path d="M375 184 L392 184 L397 224 C397 227 370 227 370 224 Z" fill="#001D5E" />
   </g>
-  <rect x="234" y="256" width="44" height="36" rx="12" fill="#FFFFFF" />
+
+  <!-- Bold C Ring with bottom cutout for check mark tip -->
+  <path
+    mask="url(#cd-c-cutout)"
+    fill="url(#cd-c-grad)"
+    fill-rule="evenodd"
+    d="M362 197
+       A138 138 0 1 0 366 392
+       C374 384 373 372 365 365
+       C357 358 346 359 338 366
+       A91 91 0 1 1 335 224
+       C343 231 355 231 362 223
+       C369 216 369 204 362 197 Z"
+  />
+
+  <!-- Inner Person Head -->
+  <circle cx="268" cy="242" r="27" fill="url(#cd-head-grad)" />
+
+  <!-- Inner Person Left Blue Wing -->
+  <path
+    d="M180 250 C206 254 233 272 252 296 L243 324 C225 292 204 267 180 250 Z"
+    fill="#005CE6"
+  />
+
+  <!-- Sweeping Green Check Mark -->
+  <path
+    d="M244 334
+       L262 396
+       C284 342 338 274 426 232
+       C354 252 295 296 263 348
+       L249 322 Z"
+    fill="url(#cd-green-grad)"
+  />
 </svg>

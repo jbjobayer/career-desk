@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Career Desk">
+  <defs>
+    <linearGradient id="cd-l-cap" x1="120" y1="36" x2="360" y2="146" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#001A57" />
+      <stop offset="50%" stop-color="#005CE6" />
+      <stop offset="100%" stop-color="#00236B" />
+    </linearGradient>
+    <linearGradient id="cd-l-c" x1="280" y1="100" x2="170" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0060EB" />
+      <stop offset="48%" stop-color="#0044B8" />
+      <stop offset="100%" stop-color="#001B5B" />
+    </linearGradient>
+    <linearGradient id="cd-l-head" x1="245" y1="168" x2="295" y2="225" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#005CE6" />
+      <stop offset="100%" stop-color="#001E62" />
+    </linearGradient>
+    <linearGradient id="cd-l-green" x1="238" y1="340" x2="420" y2="170" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#009E1B" />
+      <stop offset="60%" stop-color="#08B824" />
+      <stop offset="100%" stop-color="#19C932" />
+    </linearGradient>
+    <mask id="cd-l-cutout">
+      <rect width="512" height="512" fill="white" />
+      <path d="M236 294 L261 376 L298 318 L276 296 Z" fill="black" />
+    </mask>
+  </defs>
+
+  <!-- Emblem scaled and positioned cleanly above wordmark -->
+  <g transform="translate(18, 6) scale(0.93)">
+    <!-- Graduation Cap -->
+    <g>
+      <path
+        d="M256 48 L96 106 C92 107.5 92 112.5 96 114 L256 168 L416 114 C420 112.5 420 107.5 416 106 Z"
+        fill="url(#cd-l-cap)"
+      />
+      <path
+        d="M254 88 L356 124"
+        stroke="#FFFFFF"
+        stroke-width="3.5"
+        stroke-linecap="round"
+        opacity="0.92"
+      />
+      <path
+        d="M156 136 L156 169 C185 142 220 128 256 128 C292 128 327 142 356 169 L356 136 L256 171 Z"
+        fill="#002169"
+      />
+      <rect x="378" y="123" width="7" height="39" rx="3.5" fill="#001D5E" />
+      <circle cx="381.5" cy="166" r="9" fill="#001D5E" />
+      <path d="M373 174 L390 174 L395 212 C395 215 368 215 368 212 Z" fill="#001D5E" />
+    </g>
+
+    <!-- Bold C Ring -->
+    <path
+      mask="url(#cd-l-cutout)"
+      fill="url(#cd-l-c)"
+      fill-rule="evenodd"
+      d="M360 184
+         A133 133 0 1 0 364 371
+         C371 364 370 352 363 345
+         C355 338 345 339 337 346
+         A88 88 0 1 1 334 210
+         C342 217 353 217 360 209
+         C367 202 367 191 360 184 Z"
+    />
+
+    <!-- Inner Person Head -->
+    <circle cx="268" cy="227" r="26" fill="url(#cd-l-head)" />
+
+    <!-- Inner Person Left Blue Wing -->
+    <path
+      d="M182 235 C207 239 233 256 252 279 L243 306 C226 275 205 251 182 235 Z"
+      fill="#005CE6"
+    />
+
+    <!-- Sweeping Green Check Mark -->
+    <path
+      d="M244 316
+         L261 374
+         C282 323 335 258 421 217
+         C351 236 293 279 262 329
+         L249 304 Z"
+      fill="url(#cd-l-green)"
+    />
+  </g>
+
+  <!-- Horizontal tapered side accents + single-line Career Desk wordmark -->
+  <polygon points="16,445 84,442 84,448" fill="#002B7A" />
+  <polygon points="496,445 428,442 428,448" fill="#004FC7" />
+  <text
+    x="256"
+    y="458"
+    text-anchor="middle"
+    font-family="'Plus Jakarta Sans', 'Hind Siliguri', system-ui, sans-serif"
+    font-size="48"
+    font-weight="800"
+    letter-spacing="-0.8"
+  >
+    <tspan fill="#001B5E">Career </tspan><tspan fill="#005CE6">Desk</tspan>
+  </text>
+</svg>

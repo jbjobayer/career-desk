@@ -1,4 +1,4 @@
-const CACHE_NAME = 'career-desk-static-v1';
+const CACHE_NAME = 'career-desk-static-v2';
 const OFFLINE_URL = '/offline.html';
 
 // Precache ONLY public static app-shell assets (never user/Supabase data or auth HTML).
@@ -6,6 +6,11 @@ const PRECACHE_ASSETS = [
   OFFLINE_URL,
   '/manifest.webmanifest',
   '/icon.svg',
+  '/favicon.png',
+  '/favicon-32x32.png',
+  '/career-desk-mark.png',
+  '/career-desk-logo.png',
+  '/career-desk-logo.svg',
   '/pwa-192x192.png',
   '/pwa-512x512.png',
   '/pwa-maskable-512x512.png',

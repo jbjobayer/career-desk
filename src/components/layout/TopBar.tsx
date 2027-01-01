@@ -23,7 +23,7 @@ import {
 } from '../../utils/formatters';
 import { MODULE_THEMES } from '../../utils/moduleTheme';
 import { Avatar } from '../ui/Avatar';
-import { BRAND_TAGLINE, BrandLogo } from '../ui/BrandLogo';
+import { BRAND_TAGLINE, BrandLogo, BrandWordmark } from '../ui/BrandLogo';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 
 interface NotificationItem {
@@ -32,35 +32,6 @@ interface NotificationItem {
   kind: 'deadline' | 'study' | 'reminder';
   title: string;
   meta: string;
-}
-
-/** Crisp Navy circular "C" emblem matching the Career Desk dashboard header mark. */
-function DashboardLogoMark() {
-  return (
-    <svg
-      width="36"
-      height="36"
-      viewBox="0 0 40 40"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className="shrink-0 text-[#0F2849] dark:text-[#60A5FA]"
-      aria-hidden="true"
-    >
-      {/* Open bold C ring */}
-      <path
-        d="M31.8 13.4C29.4 8.9 24.7 6 19.3 6C11.4 6 5 12.4 5 20.3C5 28.2 11.4 34.6 19.3 34.6C24.7 34.6 29.4 31.7 31.8 27.2"
-        stroke="currentColor"
-        strokeWidth="5.2"
-        strokeLinecap="round"
-      />
-      {/* Stylized career figure / compass inside C */}
-      <circle cx="19.3" cy="14.4" r="2.2" fill="currentColor" />
-      <path
-        d="M19.3 18.2L21.9 26.2L19.3 28.6L16.7 26.2L19.3 18.2Z"
-        fill="currentColor"
-      />
-    </svg>
-  );
 }
 
 export function TopBar() {
@@ -241,10 +212,10 @@ export function TopBar() {
             className="flex items-center gap-2 sm:gap-2.5 min-w-0 text-left cursor-pointer"
             aria-label="Career Desk"
           >
-            <DashboardLogoMark />
+            <BrandLogo size="md" />
             <div className="min-w-0">
-              <span className="block text-[18px] sm:text-[20px] font-bold tracking-tight text-[#0F2849] dark:text-[#F8FAFC] leading-[1.15] whitespace-nowrap">
-                Career Desk
+              <span className="block text-[17.5px] sm:text-[19px] leading-[1.15] whitespace-nowrap">
+                <BrandWordmark />
               </span>
               <span className="block text-[10px] sm:text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] leading-[1.3] truncate">
                 {BRAND_TAGLINE[language]}
@@ -335,8 +306,8 @@ export function TopBar() {
         >
           <BrandLogo size="sm" />
           <div className="min-w-0 text-left">
-            <span className="block text-[14.5px] font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] leading-tight truncate">
-              Career Desk
+            <span className="block text-[14.5px] leading-tight whitespace-nowrap truncate">
+              <BrandWordmark />
             </span>
             <span className={`block text-[11px] font-semibold truncate leading-tight ${activeTheme.text}`}>
               {t.modules[activeModule].label}
@@ -346,9 +317,7 @@ export function TopBar() {
 
         {/* Desktop Breadcrumb */}
         <div className="hidden lg:flex items-center gap-2 min-w-0 text-[15px]">
-          <span className="font-medium text-[#64748B] dark:text-[#94A3B8] whitespace-nowrap">
-            Career Desk
-          </span>
+          <BrandWordmark className="text-[15.5px]" />
           <span className="text-[#CBD5E1] dark:text-[#334155]" aria-hidden="true">
             /
           </span>

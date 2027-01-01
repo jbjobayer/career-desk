@@ -6,7 +6,7 @@ import { NAV_GROUP_ORDER, NAV_ITEMS } from '../../types/navigation';
 import type { ModuleId, NavGroupId } from '../../types/navigation';
 import { MODULE_THEMES } from '../../utils/moduleTheme';
 import { Avatar } from '../ui/Avatar';
-import { BRAND_TAGLINE, BrandLogo } from '../ui/BrandLogo';
+import { BRAND_TAGLINE, BrandLogo, BrandWordmark } from '../ui/BrandLogo';
 
 interface SidebarProps {
   mobile?: boolean;
@@ -54,8 +54,8 @@ export function Sidebar({ mobile = false, onNavigate }: SidebarProps) {
           <BrandLogo size="md" />
           {!collapsed && (
             <div className="min-w-0">
-              <div className="text-[15.5px] font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] whitespace-nowrap truncate leading-snug">
-                Career Desk
+              <div className="text-[15.5px] whitespace-nowrap truncate leading-snug">
+                <BrandWordmark />
               </div>
               <div className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] truncate leading-tight">
                 {BRAND_TAGLINE[language]}
