@@ -352,7 +352,7 @@ function extractCandidateLinks(
         // Ignore malformed detail links.
       }
     }
-    return results.slice(0, 10);
+    return results.slice(0, 20);
   }
 
   // Bangladesh National Portal's official mixed listing exposes recruitment rows
@@ -384,7 +384,7 @@ function extractCandidateLinks(
         }
       }
     }
-    return results.slice(0, 10);
+    return results.slice(0, 20);
   }
 
   if (sourceType === 'api') {
@@ -414,7 +414,7 @@ function extractCandidateLinks(
           }
         }
       }
-      return results.slice(0, 12);
+      return results.slice(0, 20);
     } catch {
       return [];
     }
@@ -435,7 +435,7 @@ function extractCandidateLinks(
         // skip invalid URL
       }
     }
-    return results.slice(0, 12);
+    return results.slice(0, 20);
   }
 
   const anchorRegex = /<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
@@ -470,6 +470,7 @@ function extractCandidateLinks(
       candidatePath = candidateUrl.pathname.toLowerCase();
       if (
         candidatePath === '/' ||
+        /^\/(notice|saptahik-chakrir-khobor)(\/|$)/i.test(candidatePath) ||
         /^\/(category|tag|author|page|search|wp-content|wp-admin|feed)(\/|$)/i.test(candidatePath) ||
         candidateUrl.searchParams.has('job_category') ||
         candidateUrl.searchParams.has('paged') ||
@@ -491,7 +492,7 @@ function extractCandidateLinks(
     }
   }
 
-  return results.slice(0, 10);
+  return results.slice(0, 20);
 }
 
 Deno.serve(async (req: Request) => {
