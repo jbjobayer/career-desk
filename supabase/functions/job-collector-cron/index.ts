@@ -415,10 +415,11 @@ function extractCandidateLinks(
       continue;
     }
 
-    const combined = `${abs} ${text}`.toLowerCase();
+    const titleLooksLikeCircular =
+      /(নিয়োগ|নিয়োগ|job\\s*circular|recruitment|circular)/i.test(text);
     const looksLikeCircular =
-      /\.pdf(\?|$)/i.test(abs) ||
-      /(circular|recruit|vacancy|job|career|notice|নিয়োগ|নিয়োগ|বিজ্ঞপ্তি|চাকরি)/i.test(combined);
+      /\\.pdf(\\?|$)/i.test(abs) ||
+      titleLooksLikeCircular;
 
     if (looksLikeCircular && !seen.has(abs)) {
       seen.add(abs);
