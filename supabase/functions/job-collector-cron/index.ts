@@ -331,6 +331,38 @@ function extractCandidateLinks(
   const results: Array<{ url: string; title: string }> = [];
   const seen = new Set<string>();
 
+  // Bangladesh National Portal's official mixed listing exposes recruitment rows
+  // with a generic "View" link rather than a recruitment-specific anchor label.
+  if (baseUrl.includes('bangladesh.gov.bd/views/mixed')) {
+    const rowPattern = /<tr\b[\s\S]*?<\/tr>/gi;
+    for (const rowMatch of bodyText.matchAll(rowPattern)) {
+      const rowHtml = rowMatch[0] ?? '';
+      const rowText = rowHtml
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;|&#160;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!/(?:\bjob\b|চাকরি|নিয়োগ|নিয়োগ)/i.test(rowText)) continue;
+      const firstCell = rowHtml.match(/<td\b[^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? rowHtml;
+      const title = firstCell.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/\s+/g, ' ').trim();
+      for (const linkMatch of rowHtml.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>/gi)) {
+        const href = (linkMatch[1] ?? '').trim();
+        try {
+          const abs = new URL(href, baseUrl).toString();
+          if (isUrlAllowedForSource(abs, allowedDomains) && !seen.has(abs)) {
+            seen.add(abs);
+            results.push({ url: abs, title: title || rowText });
+          }
+        } catch {
+          // Ignore malformed row links.
+        }
+      }
+    }
+    return results.slice(0, 10);
+  }
+
   if (sourceType === 'api') {
     try {
       const parsed = JSON.parse(bodyText) as unknown;
@@ -416,9 +448,9 @@ function extractCandidateLinks(
     }
 
     const titleLooksLikeCircular =
-      /(নিয়োগ|নিয়োগ|job\\s*circular|recruitment|circular)/i.test(text);
+      /(নিয়োগ|নিয়োগ|job\s*circular|recruitment|circular)/i.test(text);
     const looksLikeCircular =
-      /\\.pdf(\\?|$)/i.test(abs) ||
+      /\.pdf(\\?|$)/i.test(abs) ||
       titleLooksLikeCircular;
 
     if (looksLikeCircular && !seen.has(abs)) {
