@@ -74,33 +74,22 @@ interface AdminJobCollectionDashboardProps {
 type AdminSubTab = 'review' | 'sources' | 'logs';
 
 const SOURCE_GROUP_OPTIONS = [
-  { value: 'teletalk_alljobs', bn: 'Teletalk Alljobs', en: 'Teletalk Alljobs' },
-  { value: 'bpsc', bn: 'BPSC', en: 'BPSC' },
-  { value: 'national_portal', bn: 'জাতীয় পোর্টাল', en: 'National Portal' },
-  { value: 'ministry_directorate', bn: 'মন্ত্রণালয় ও অধিদপ্তর', en: 'Ministries & Directorates' },
-  { value: 'govt_bank', bn: 'সরকারি ব্যাংক ও আর্থিক', en: 'Govt Banks' },
-  { value: 'govt_university', bn: 'সরকারি বিশ্ববিদ্যালয়', en: 'Govt Universities' },
-  { value: 'govt_hospital_edu', bn: 'সরকারি হাসপাতাল ও শিক্ষা', en: 'Govt Hospitals & Edu' },
-  { value: 'bdjobs', bn: 'Bdjobs / জব পোর্টাল', en: 'Bdjobs / Portal' },
-  { value: 'private_bank', bn: 'বেসরকারি ব্যাংক', en: 'Private Banks' },
-  { value: 'private_university', bn: 'বেসরকারি বিশ্ববিদ্যালয়', en: 'Private Universities' },
-  { value: 'ngo', bn: 'এনজিও', en: 'NGOs' },
-  { value: 'company_career', bn: 'কোম্পানি ক্যারিয়ার পেজ', en: 'Company Career Pages' },
+  { value: 'job_portal', bn: 'সরকারি চাকরির তথ্য পোর্টাল', en: 'Government Job Portals' },
 ];
 
 const emptySourceForm = (): CreateOrUpdateSourceInput => ({
   name: '',
   nameBn: '',
   sector: 'government',
-  sourceGroup: 'ministry_directorate',
+  sourceGroup: 'job_portal',
   categoryHint: 'government',
   baseUrl: '',
   feedUrl: '',
   sourceType: 'public_html',
   priorityTier: 'govt',
-  scanIntervalMinutes: 60,
+  scanIntervalMinutes: 360,
   respectRobotsTxt: true,
-  isOfficialSource: true,
+  isOfficialSource: false,
   isActive: true,
 });
 
