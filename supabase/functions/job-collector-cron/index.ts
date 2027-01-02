@@ -464,7 +464,7 @@ Deno.serve(async (req: Request) => {
       .select('*')
       .eq('is_active', true)
       .order('priority_tier', { ascending: true })
-      .limit(8);
+      .limit(1); // Process one due source per minute to stay within the Edge Function runtime budget.
 
     if (typeof body.sourceId === 'string' && body.sourceId.trim()) {
       query = query.eq('id', body.sourceId.trim());
@@ -555,7 +555,7 @@ Deno.serve(async (req: Request) => {
               itemsFound = candidates.length;
 
               let candidateErrors = 0;
-              for (const cand of candidates.slice(0, 6)) {
+              for (const cand of candidates.slice(0, 2)) {
                 try {
                   const procRes = await fetch(
                     `${supabaseUrl}/functions/v1/job-circular-processor`,
@@ -565,7 +565,7 @@ Deno.serve(async (req: Request) => {
                         'Content-Type': 'application/json',
                         'x-cron-secret': cronSecret,
                       },
-                      signal: AbortSignal.timeout(30_000),
+                      signal: AbortSignal.timeout(56_000),
                       body: JSON.stringify({
                         circularUrl: cand.url,
                         sourceId: src.id,
