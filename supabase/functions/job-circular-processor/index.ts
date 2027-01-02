@@ -767,6 +767,7 @@ Deno.serve(async (req: Request) => {
     let archivedPublicUrl = '';
     let contentHash = '';
     let rawExcerpt = '';
+    let pageHasRecruitmentEvidence = false;
     const fetchedPrimarySources: Array<{ url: string; text: string }> = [];
     const primarySourceDocuments: Array<{ url: string; mime: string; data: string }> = [];
 
@@ -876,7 +877,11 @@ Deno.serve(async (req: Request) => {
           .replace(/\s+/g, ' '),
       ).slice(0, 28000);
 
-      rawExcerpt = plainText.slice(0, 600);
+      rawExcerpt = plainText.slice(0, 1200);
+      const titleForEvidence = typeof body.titleHint === 'string' ? body.titleHint : '';
+      pageHasRecruitmentEvidence =
+        /(নিয়োগ|নিয়োগ|job\\s*circular|recruitment)/i.test(titleForEvidence) &&
+        /(পদের সংখ্যা|পদসংখ্যা|শূন্যপদ|আবেদনের শেষ তারিখ|শিক্ষাগত যোগ্যতা|আবেদন শুরুর তারিখ)/i.test(plainText);
       contentHash = await sha256Hex(plainText);
 
       inputBlocks.push({
@@ -1043,23 +1048,11 @@ Deno.serve(async (req: Request) => {
         ? sanitizeUntrustedPromptText(body.titleHint)
         : '';
       const hasRecruitmentTitle = /(নিয়োগ|নিয়োগ|job\\s*circular|recruitment)/i.test(titleHintText);
-      const fallbackOrg = nonEmptyOrMissing(extracted.organization_name);
-      const fallbackPost = nonEmptyOrMissing(extracted.post_title);
-      const hasRecruitmentDetails = [
-        extracted.vacancy_count,
-        extracted.educational_qualification,
-        extracted.application_deadline_text,
-      ].some((value) => typeof value === 'string' && value.trim() && value.trim() !== 'উল্লেখ নেই');
-
-      // Some model responses conservatively mark detailed third-party circular
-      // pages as invalid. Allow structured extraction to continue only when the
-      // source link title and extracted recruitment fields independently agree.
-      if (
-        hasRecruitmentTitle &&
-        fallbackOrg !== 'উল্লেখ নেই' &&
-        fallbackPost !== 'উল্লেখ নেই' &&
-        hasRecruitmentDetails
-      ) {
+      // If the AI is overly conservative, retain the item for review only when
+      // the source link itself is circular-specific and the fetched page contains
+      // concrete recruitment fields. Publication still requires all normal
+      // extraction, confidence, and independently verified official-source gates.
+      if (hasRecruitmentTitle && pageHasRecruitmentEvidence) {
         extracted.is_valid_job_circular = true;
       }
     }
