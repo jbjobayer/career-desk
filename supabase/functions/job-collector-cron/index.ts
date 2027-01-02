@@ -352,7 +352,7 @@ function extractCandidateLinks(
         // Ignore malformed detail links.
       }
     }
-    return results.slice(0, 20);
+    return results.slice(0, 10);
   }
 
   // Bangladesh National Portal's official mixed listing exposes recruitment rows
@@ -384,7 +384,7 @@ function extractCandidateLinks(
         }
       }
     }
-    return results.slice(0, 20);
+    return results.slice(0, 10);
   }
 
   if (sourceType === 'api') {
@@ -414,7 +414,7 @@ function extractCandidateLinks(
           }
         }
       }
-      return results.slice(0, 20);
+      return results.slice(0, 12);
     } catch {
       return [];
     }
@@ -435,7 +435,7 @@ function extractCandidateLinks(
         // skip invalid URL
       }
     }
-    return results.slice(0, 20);
+    return results.slice(0, 12);
   }
 
   const anchorRegex = /<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
@@ -443,13 +443,13 @@ function extractCandidateLinks(
     const href = (m[1] ?? '').trim();
     const anchorHtml = m[0] ?? '';
     const anchorInner = m[2] ?? '';
-    const imgAlt = [...anchorInner.matchAll(/<img\\b[^>]*\\balt=["']([^"']+)["'][^>]*>/gi)]
+    const imgAlt = [...anchorInner.matchAll(/<img\b[^>]*\balt=["']([^"']+)["'][^>]*>/gi)]
       .map((x) => x[1] ?? '').join(' ');
-    const titleAttr = anchorHtml.match(/\\btitle=["']([^"']+)["']/i)?.[1] ?? '';
-    const ariaLabel = anchorHtml.match(/\\baria-label=["']([^"']+)["']/i)?.[1] ?? '';
+    const titleAttr = anchorHtml.match(/\btitle=["']([^"']+)["']/i)?.[1] ?? '';
+    const ariaLabel = anchorHtml.match(/\baria-label=["']([^"']+)["']/i)?.[1] ?? '';
     const text = [anchorInner.replace(/<[^>]+>/g, ' '), imgAlt, titleAttr, ariaLabel]
       .join(' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&')
-      .replace(/\\s+/g, ' ').trim();
+      .replace(/\s+/g, ' ').trim();
     if (!href || href.startsWith('#') || href.startsWith('javascript:') || href.startsWith('mailto:')) {
       continue;
     }
@@ -470,7 +470,6 @@ function extractCandidateLinks(
       candidatePath = candidateUrl.pathname.toLowerCase();
       if (
         candidatePath === '/' ||
-        /^\/(notice|saptahik-chakrir-khobor)(\/|$)/i.test(candidatePath) ||
         /^\/(category|tag|author|page|search|wp-content|wp-admin|feed)(\/|$)/i.test(candidatePath) ||
         candidateUrl.searchParams.has('job_category') ||
         candidateUrl.searchParams.has('paged') ||
@@ -480,22 +479,42 @@ function extractCandidateLinks(
       continue;
     }
 
+    // Grab surrounding context in case table/card links only say "View" / "বিস্তারিত"
+    const matchIdx = m.index ?? 0;
+    const contextSlice = bodyText
+      .slice(Math.max(0, matchIdx - 220), Math.min(bodyText.length, matchIdx + (m[0]?.length ?? 0) + 120))
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const combinedSignal = `${text} ${abs} ${/^(view|details|read\s*more|download|বিস্তারিত|ডাউনলোড|দেখুন)$/i.test(text) ? contextSlice : ''}`;
     const titleLooksLikeCircular =
-      /(নিয়োগ|নিয়োগ|job\s*circular|recruitment|circular)/i.test(text);
+      /(নিয়োগ|নিয়োগ|বিজ্ঞপ্তি|প্রভাষক|অধ্যাপক|সহকারী\s*অধ্যাপক|সহযোগী\s*অধ্যাপক|job\s*circular|recruitment|circular|vacancy|lecturer|professor|career|notice.*job)/i.test(
+        combinedSignal,
+      );
+    const looksLikeUniversityPost =
+      /(?:^|\.)du\.ac\.bd$/i.test(new URL(abs).hostname) &&
+      /(\/webPost\/|\/notice|\/job|recruitment|lecturer|professor|নিয়োগ|নিয়োগ)/i.test(combinedSignal);
     const looksLikeCircular =
-      /\.pdf(\\?|$)/i.test(abs) ||
-      titleLooksLikeCircular;
+      /\.pdf(\?|$)/i.test(abs) ||
+      titleLooksLikeCircular ||
+      looksLikeUniversityPost;
 
     if (looksLikeCircular && !seen.has(abs)) {
       seen.add(abs);
-      results.push({ url: abs, title: text });
+      const effectiveTitle =
+        text && !/^(view|details|read\s*more|download|বিস্তারিত|ডাউনলোড|দেখুন)$/i.test(text)
+          ? text
+          : contextSlice.slice(0, 260);
+      results.push({ url: abs, title: effectiveTitle });
     }
   }
 
-  return results.slice(0, 20);
+  return results.slice(0, 14);
 }
 
 Deno.serve(async (req: Request) => {
+  const reqStartedAt = Date.now();
   if (req.method !== 'POST') {
     return jsonResponse({ error: 'Method Not Allowed' }, 405);
   }
@@ -555,18 +574,7 @@ Deno.serve(async (req: Request) => {
       query = query.lte('next_scan_at', nowIso);
     }
 
-    const { count: pendingQueueCount } = await supabase
-      .from('job_candidate_queue')
-      .select('id', { count: 'exact', head: true })
-      .in('status', ['queued', 'processing']);
-
-    let sources: typeof query extends never ? never : any[] | null = [];
-    let srcErr: { message: string } | null = null;
-    if ((pendingQueueCount ?? 0) === 0) {
-      const sourceResult = await query;
-      sources = sourceResult.data;
-      srcErr = sourceResult.error;
-    }
+    const { data: sources, error: srcErr } = await query;
     if (srcErr) {
       console.error('[job-collector-cron] source query error:', srcErr.message);
       return jsonResponse({ error: 'Failed to load scheduled job sources' }, 500);
@@ -648,27 +656,77 @@ Deno.serve(async (req: Request) => {
               );
               itemsFound = candidates.length;
 
-              // Queue every discovered detail URL. A separate one-at-a-time worker
-              // drains this queue on each cron tick, avoiding the old first-two-only loss.
-              const queueRows = candidates.map((cand) => ({
-                source_id: src.id,
-                candidate_url: cand.url,
-                title_hint: cand.title.slice(0, 500),
-              }));
-              if (queueRows.length) {
-                const { data: insertedQueueRows, error: queueInsertError } = await supabase
-                  .from('job_candidate_queue')
-                  .upsert(queueRows, {
-                    onConflict: 'source_id,candidate_url',
-                    ignoreDuplicates: true,
-                  })
-                  .select('id');
-                if (queueInsertError) {
-                  status = 'partial';
-                  errorMessage = `Candidate queue insert failed: ${queueInsertError.message.slice(0, 300)}`;
-                } else {
-                  const queuedNow = insertedQueueRows?.length ?? 0;
-                  console.log(`[job-collector-cron] queued ${queuedNow} new candidate(s) from ${src.name}`);
+              let candidateErrors = 0;
+              const isUniversitySource =
+                src.source_group === 'govt_university' || /du\.ac\.bd/i.test(targetUrl);
+              const maxCandidates = isUniversitySource ? 6 : 3;
+
+              for (const cand of candidates.slice(0, maxCandidates)) {
+                if (Date.now() - reqStartedAt > 42_000) {
+                  break;
+                }
+                try {
+                  const procRes = await fetch(
+                    `${supabaseUrl}/functions/v1/job-circular-processor`,
+                    {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        'x-cron-secret': cronSecret,
+                      },
+                      signal: AbortSignal.timeout(48_000),
+                      body: JSON.stringify({
+                        circularUrl: cand.url,
+                        sourceId: src.id,
+                        sourceName: src.name_bn || src.name,
+                        isOfficialSource: src.is_official_source,
+                        categoryHint: src.category_hint,
+                        sectorHint: src.sector,
+                        titleHint: cand.title,
+                      }),
+                    },
+                  );
+                  if (procRes.ok) {
+                    const procJson = (await procRes.json()) as {
+                      circularId?: string;
+                      duplicate?: boolean;
+                      revised?: boolean;
+                      createdCount?: number;
+                      duplicateCount?: number;
+                      revisedCount?: number;
+                    };
+                    if (
+                      typeof procJson.createdCount === 'number' ||
+                      typeof procJson.duplicateCount === 'number' ||
+                      typeof procJson.revisedCount === 'number'
+                    ) {
+                      newCount += Number(procJson.createdCount) || 0;
+                      dupCount += Number(procJson.duplicateCount) || 0;
+                      revisedCount += Number(procJson.revisedCount) || 0;
+                    } else if (procJson.revised) {
+                      revisedCount += 1;
+                    } else if (procJson.duplicate) {
+                      dupCount += 1;
+                    } else if (procJson.circularId) {
+                      newCount += 1;
+                    }
+                  } else {
+                    const responseText = (await procRes.text().catch(() => '')).slice(0, 500);
+                    candidateErrors += 1;
+                    const diagnostic = `Processor HTTP ${procRes.status}${responseText ? `: ${responseText.replace(/[\r\n]+/g, ' ').slice(0, 350)}` : ''}`;
+                    errorMessage = errorMessage ? `${errorMessage}; ${diagnostic}` : diagnostic;
+                  }
+                } catch (candidateErr) {
+                  candidateErrors += 1;
+                  const diagnostic = candidateErr instanceof Error ? candidateErr.message.slice(0, 350) : 'Unknown processor request error';
+                  errorMessage = errorMessage ? `${errorMessage}; ${diagnostic}` : diagnostic;
+                }
+              }
+
+              if (candidateErrors > 0) {
+                status = 'partial';
+                if (!errorMessage) {
+                  errorMessage = `${candidateErrors} candidate circular(s) could not be processed.`;
                 }
               }
             }
@@ -728,120 +786,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Recover work interrupted by a worker restart, then claim up to two candidates.
-    // Two parallel processor calls fit the 60-second cron request budget while increasing throughput.
-    const staleBefore = new Date(Date.now() - 10 * 60_000).toISOString();
-    await supabase
-      .from('job_candidate_queue')
-      .update({ status: 'queued', updated_at: new Date().toISOString() })
-      .eq('status', 'processing')
-      .lt('updated_at', staleBefore);
-
-    const { data: pendingCandidates } = await supabase
-      .from('job_candidate_queue')
-      .select('id,source_id,candidate_url,title_hint,attempts')
-      .eq('status', 'queued')
-      .lte('next_attempt_at', new Date().toISOString())
-      .order('created_at', { ascending: true })
-      .limit(2);
-
-    const claimedCandidates: Array<Record<string, any>> = [];
-    for (const candidate of pendingCandidates ?? []) {
-      const { data: claimed } = await supabase
-        .from('job_candidate_queue')
-        .update({ status: 'processing', updated_at: new Date().toISOString() })
-        .eq('id', candidate.id)
-        .eq('status', 'queued')
-        .select('id')
-        .maybeSingle();
-      if (claimed) claimedCandidates.push(candidate);
-    }
-
-    const queueResults = await Promise.all(claimedCandidates.map(async (candidate) => {
-      const { data: sourceMeta } = await supabase
-        .from('job_sources')
-        .select('name,name_bn,is_official_source,category_hint,sector')
-        .eq('id', candidate.source_id)
-        .maybeSingle();
-
-      try {
-        const procRes = await fetch(
-          `${supabaseUrl}/functions/v1/job-circular-processor`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-cron-secret': cronSecret,
-            },
-            signal: AbortSignal.timeout(56_000),
-            body: JSON.stringify({
-              circularUrl: candidate.candidate_url,
-              sourceId: candidate.source_id,
-              sourceName: sourceMeta?.name_bn || sourceMeta?.name || 'Job portal',
-              isOfficialSource: sourceMeta?.is_official_source ?? false,
-              categoryHint: sourceMeta?.category_hint ?? 'government',
-              sectorHint: sourceMeta?.sector ?? 'government',
-              titleHint: candidate.title_hint,
-            }),
-          },
-        );
-
-        if (procRes.ok) {
-          const procJson = (await procRes.json()) as {
-            circularId?: string;
-            duplicate?: boolean;
-            revised?: boolean;
-            skipped?: boolean;
-          };
-          const resultState = procJson.revised
-            ? 'revised'
-            : procJson.duplicate
-              ? 'duplicate'
-              : procJson.skipped
-                ? 'skipped'
-                : procJson.circularId
-                  ? 'processed'
-                  : 'processed_without_new_record';
-          await supabase
-            .from('job_candidate_queue')
-            .update({
-              status: 'completed',
-              result_circular_id: procJson.circularId ?? null,
-              result_state: resultState,
-              last_error: '',
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', candidate.id);
-          return { id: candidate.id, state: resultState };
-        }
-
-        const responseText = (await procRes.text().catch(() => '')).slice(0, 500);
-        throw new Error(`Processor HTTP ${procRes.status}: ${responseText}`);
-      } catch (queueErr) {
-        const attempts = Number(candidate.attempts || 0) + 1;
-        const terminal = attempts >= 3;
-        const message = queueErr instanceof Error ? queueErr.message.slice(0, 500) : 'Unknown processor error';
-        await supabase
-          .from('job_candidate_queue')
-          .update({
-            status: terminal ? 'failed' : 'queued',
-            attempts,
-            next_attempt_at: new Date(Date.now() + (terminal ? 0 : 5 * 60_000)).toISOString(),
-            last_error: message,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', candidate.id);
-        return { id: candidate.id, state: terminal ? 'failed' : 'retry_scheduled', attempts, error: message };
-      }
-    }));
-
-    return jsonResponse({
-      expiredCount,
-      processed: summary.length,
-      results: summary,
-      queueProcessed: queueResults.length,
-      queueResults,
-    });
+    return jsonResponse({ expiredCount, processed: summary.length, results: summary });
   } catch (err) {
     console.error('[job-collector-cron] unhandled error:', err instanceof Error ? err.message : String(err));
     return jsonResponse({ error: 'Cron execution failed' }, 500);

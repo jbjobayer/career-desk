@@ -4,13 +4,12 @@ import {
   Bell,
   Briefcase,
   Calendar,
+  ChevronDown,
   ExternalLink,
-  Filter,
   Loader2,
   Pencil,
   Plus,
   RefreshCw,
-  Search,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -61,7 +60,6 @@ import {
 } from '../jobs/circularConstants';
 import { JobCircularDetailModal } from '../jobs/JobCircularDetailModal';
 import { JobNotificationsPanel } from '../jobs/JobNotificationsPanel';
-import { BRAND_TAGLINE } from '../ui/BrandLogo';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -100,7 +98,7 @@ type CircularCategoryTab = 'all' | 'government' | 'bank' | 'education' | 'defens
 function stageBadgeClass(stage: JobStage): string {
   switch (stage) {
     case 'selected':
-      return 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-200 dark:border-emerald-500/35';
+      return 'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-500/20 dark:text-indigo-200 dark:border-indigo-500/35';
     case 'exam_attended':
       return 'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-500/20 dark:text-orange-200 dark:border-orange-500/35';
     case 'waiting_exam':
@@ -123,11 +121,11 @@ function categoryBadgeClass(category: JobCategory): string {
     case 'government':
       return 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300';
     case 'bank':
-      return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300';
+      return 'bg-blue-50 text-[#2563EB] dark:bg-blue-500/15 dark:text-blue-300';
     case 'ntrca':
       return 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300';
     case 'primary':
-      return 'bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300';
+      return 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300';
     case 'operator':
       return 'bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300';
     default:
@@ -143,7 +141,7 @@ function deadlineBadgeClass(deadline: string | undefined, todayIso: string): str
     return 'bg-rose-50 text-rose-700 border border-rose-200/90 dark:bg-rose-500/20 dark:text-rose-200 dark:border-rose-500/35';
   if (days <= 10)
     return 'bg-orange-50 text-orange-700 border border-orange-200/90 dark:bg-orange-500/20 dark:text-orange-200 dark:border-orange-500/35';
-  return 'bg-emerald-50 text-emerald-700 border border-emerald-200/90 dark:bg-emerald-500/20 dark:text-emerald-200 dark:border-emerald-500/35';
+  return 'bg-blue-50 text-[#2563EB] border border-blue-200/90 dark:bg-blue-500/20 dark:text-blue-200 dark:border-blue-500/35';
 }
 
 interface JobFormState {
@@ -316,30 +314,6 @@ export function JobCenterModule() {
   );
 
   const publishedCount = activeCirculars.length;
-
-  const totalOpenVacancies = useMemo(
-    () =>
-      activeCirculars.reduce((sum, c) => sum + extractVacancyNumber(c.vacancyCount), 0),
-    [activeCirculars],
-  );
-
-  const endingTomorrowCount = useMemo(
-    () =>
-      activeCirculars.filter(
-        (c) => getDaysRemaining(c.applicationDeadline ?? undefined, todayIso) === 1,
-      ).length,
-    [activeCirculars, todayIso],
-  );
-
-  const expiredCount = useMemo(
-    () =>
-      circulars.filter(
-        (c) =>
-          c.verificationStatus === 'expired' ||
-          (Boolean(c.applicationDeadline) && (c.applicationDeadline ?? '') < todayIso),
-      ).length,
-    [circulars, todayIso],
-  );
 
   const filteredCirculars = useMemo(() => {
     const q = circQuery.trim().toLowerCase();
@@ -714,113 +688,99 @@ export function JobCenterModule() {
   ].filter(Boolean).length;
 
   return (
-    <div className="font-hind text-[#1D1733] dark:text-[#F4F1FF] space-y-4 sm:space-y-5 min-w-0">
-      {/* ১. "Career Desk" হেডার, ট্যাগলাইন ও নোটিফিকেশন */}
-      <header className="bg-white dark:bg-[#19142B] rounded-[20px] border border-[#E7E2F7] dark:border-[#2C2447] p-4 sm:px-5 sm:py-4 shadow-[0_2px_10px_rgba(29,23,51,0.04)] space-y-3">
-        <div className="flex items-start sm:items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-[20px] sm:text-[22px] font-bold tracking-tight text-[#1D1733] dark:text-[#F4F1FF] leading-tight">
-              Career Desk
-            </h1>
-            <p className="mt-0.5 text-[12.5px] sm:text-[13.5px] text-[#5C5470] dark:text-[#B9B2D3] leading-snug">
-              {BRAND_TAGLINE[language]}
-            </p>
-          </div>
+    <div className="text-[#1D1733] dark:text-[#F4F1FF] space-y-4 min-w-0">
+      {/* Job Center Sub-Module Bar (App Header remains in TopBar intact) */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <button
+            type="button"
+            onClick={() => setMainTab('circulars')}
+            className={`min-h-[44px] px-3.5 sm:px-4 rounded-full text-[13.5px] font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+              mainTab === 'circulars'
+                ? 'bg-[#2563EB] text-white shadow-xs'
+                : 'bg-white dark:bg-[#19142B] border border-[#E7E2F7] dark:border-[#2C2447] text-[#5C5470] dark:text-[#C5BEDD] hover:text-[#1D1733] dark:hover:text-white'
+            }`}
+          >
+            <Sparkles className="h-4 w-4 shrink-0" />
+            <span>
+              {isBn ? 'সার্কুলার' : 'Circulars'} ({localizeDigits(publishedCount, language)})
+            </span>
+          </button>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                void refreshJobs();
-                void loadCircularsAndNotifications();
-              }}
-              disabled={isLoading || circularsLoading}
-              aria-label={t.jobs.retry}
-              title={t.jobs.retry}
-              className="min-h-[44px] min-w-[44px] rounded-[14px] inline-flex items-center justify-center bg-[#F1EEFA] hover:bg-[#E4DDF8] dark:bg-[#251E3E] dark:hover:bg-[#312852] text-[#1D1733] dark:text-[#F4F1FF] transition-colors cursor-pointer disabled:opacity-60"
-            >
-              <RefreshCw
-                className={`h-[18px] w-[18px] ${isLoading || circularsLoading ? 'animate-spin' : ''}`}
-              />
-            </button>
+          <button
+            type="button"
+            onClick={() => setMainTab('tracker')}
+            className={`min-h-[44px] px-3.5 sm:px-4 rounded-full text-[13.5px] font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+              mainTab === 'tracker'
+                ? 'bg-[#2563EB] text-white shadow-xs'
+                : 'bg-white dark:bg-[#19142B] border border-[#E7E2F7] dark:border-[#2C2447] text-[#5C5470] dark:text-[#C5BEDD] hover:text-[#1D1733] dark:hover:text-white'
+            }`}
+          >
+            <Briefcase className="h-4 w-4 shrink-0" />
+            <span>
+              {isBn ? 'আমার আবেদন' : 'Tracker'} ({localizeDigits(jobs.length, language)})
+            </span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => setNotifOpen(true)}
-              aria-label={isBn ? 'চাকরি নোটিফিকেশন' : 'Job Alerts'}
-              className="relative min-h-[44px] px-3 sm:px-3.5 rounded-[14px] inline-flex items-center justify-center gap-1.5 bg-[#F1EEFA] hover:bg-[#E4DDF8] dark:bg-[#251E3E] dark:hover:bg-[#312852] text-[#1D1733] dark:text-[#F4F1FF] text-[13.5px] font-semibold transition-colors cursor-pointer"
-            >
-              <Bell className="h-[18px] w-[18px] text-[#0B6E4F] dark:text-[#34D399]" />
-              <span className="hidden sm:inline">{isBn ? 'নোটিফিকেশন' : 'Alerts'}</span>
-              {unreadNotifCount > 0 && (
-                <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#D9234B] text-white text-[11px] font-bold tabular-nums inline-flex items-center justify-center">
-                  {localizeDigits(unreadNotifCount, language)}
-                </span>
-              )}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setMainTab('admin')}
+            className={`min-h-[44px] px-3.5 sm:px-4 rounded-full text-[13.5px] font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+              mainTab === 'admin'
+                ? 'bg-[#2563EB] text-white shadow-xs'
+                : 'bg-white dark:bg-[#19142B] border border-[#E7E2F7] dark:border-[#2C2447] text-[#5C5470] dark:text-[#C5BEDD] hover:text-[#1D1733] dark:hover:text-white'
+            }`}
+          >
+            <ShieldCheck className="h-4 w-4 shrink-0" />
+            <span>{isBn ? 'অটো কালেকশন' : 'Auto Collection'}</span>
+          </button>
         </div>
 
-        {/* Integrated Job Center Sub-Module Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#EFEBF9] dark:border-[#2A2244]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setMainTab('circulars')}
-              className={`min-h-[44px] px-3.5 sm:px-4 rounded-[14px] text-[13.5px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
-                mainTab === 'circulars'
-                  ? 'bg-[#0B6E4F] text-white shadow-xs'
-                  : 'bg-[#F6F4FC] dark:bg-[#221B3A] text-[#5C5470] dark:text-[#C5BEDD] hover:text-[#1D1733] dark:hover:text-white'
-              }`}
-            >
-              <Sparkles className="h-4 w-4 shrink-0" />
-              <span>
-                {isBn ? 'সার্কুলার' : 'Circulars'} ({localizeDigits(publishedCount, language)})
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMainTab('tracker')}
-              className={`min-h-[44px] px-3.5 sm:px-4 rounded-[14px] text-[13.5px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
-                mainTab === 'tracker'
-                  ? 'bg-[#0B6E4F] text-white shadow-xs'
-                  : 'bg-[#F6F4FC] dark:bg-[#221B3A] text-[#5C5470] dark:text-[#C5BEDD] hover:text-[#1D1733] dark:hover:text-white'
-              }`}
-            >
-              <Briefcase className="h-4 w-4 shrink-0" />
-              <span>
-                {isBn ? 'আমার আবেদন' : 'Tracker'} ({localizeDigits(jobs.length, language)})
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMainTab('admin')}
-              className={`min-h-[44px] px-3.5 sm:px-4 rounded-[14px] text-[13.5px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
-                mainTab === 'admin'
-                  ? 'bg-[#0B6E4F] text-white shadow-xs'
-                  : 'bg-[#F6F4FC] dark:bg-[#221B3A] text-[#5C5470] dark:text-[#C5BEDD] hover:text-[#1D1733] dark:hover:text-white'
-              }`}
-            >
-              <ShieldCheck className="h-4 w-4 shrink-0" />
-              <span>{isBn ? 'অটো কালেকশন' : 'Auto Collection'}</span>
-            </button>
-          </div>
-
+        <div className="flex items-center gap-2 shrink-0">
           {mainTab === 'tracker' && (
             <Button
-              variant="emerald"
+              variant="primary"
               onClick={openAdd}
               disabled={missingTable}
-              className="min-h-[44px] rounded-[14px]"
+              className="min-h-[44px] rounded-full whitespace-nowrap shrink-0"
             >
               <Plus className="h-4 w-4" />
               <span>{t.jobs.addJob}</span>
             </Button>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              void refreshJobs();
+              void loadCircularsAndNotifications();
+            }}
+            disabled={isLoading || circularsLoading}
+            aria-label={t.jobs.retry}
+            title={t.jobs.retry}
+            className="min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center bg-white dark:bg-[#19142B] border border-[#E7E2F7] dark:border-[#2C2447] text-[#1D1733] dark:text-[#F4F1FF] hover:border-[#2563EB]/50 transition-colors cursor-pointer disabled:opacity-60 shrink-0"
+          >
+            <RefreshCw
+              className={`h-[17px] w-[17px] ${isLoading || circularsLoading ? 'animate-spin' : ''}`}
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setNotifOpen(true)}
+            aria-label={isBn ? 'চাকরি নোটিফিকেশন' : 'Job Alerts'}
+            className="relative min-h-[44px] px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 bg-white dark:bg-[#19142B] border border-[#E7E2F7] dark:border-[#2C2447] text-[#1D1733] dark:text-[#F4F1FF] hover:border-[#2563EB]/50 text-[13px] font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+          >
+            <Bell className="h-[17px] w-[17px] text-[#2563EB] dark:text-[#60A5FA]" />
+            <span className="hidden sm:inline">{isBn ? 'নোটিফিকেশন' : 'Alerts'}</span>
+            {unreadNotifCount > 0 && (
+              <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#D9234B] text-white text-[11px] font-bold tabular-nums inline-flex items-center justify-center">
+                {localizeDigits(unreadNotifCount, language)}
+              </span>
+            )}
+          </button>
         </div>
-      </header>
+      </div>
 
       {/* Global action feedback alerts */}
       {actionError && !error && <StateNotice tone="error" message={actionError} />}
@@ -830,7 +790,7 @@ export function JobCenterModule() {
       {/* TAB 1: REDESIGNED JOB CIRCULARS LIST PAGE                             */}
       {/* ===================================================================== */}
       {mainTab === 'circulars' && (
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           {circularsError && (
             <StateNotice
               tone="error"
@@ -841,67 +801,56 @@ export function JobCenterModule() {
             />
           )}
 
-          {/* ২. সবুজ "সরকারি চাকরি" ব্যানার (#0B6E4F) */}
-          <section className="rounded-[20px] bg-[#0B6E4F] text-white p-5 sm:p-6 shadow-[0_4px_16px_rgba(11,110,79,0.22)]">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-[22px] sm:text-[26px] font-bold leading-tight text-white">
+          {/* Compact Primary Blue "সরকারি চাকরি" Banner (#2563EB) */}
+          <section className="rounded-[20px] bg-[#2563EB] text-white px-4 py-3.5 sm:px-5 sm:py-4 shadow-[0_4px_16px_rgba(37,99,235,0.22)]">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-[20px] sm:text-[23px] font-bold leading-tight text-white">
                   {isBn ? 'সরকারি চাকরি' : 'Government Jobs'}
                 </h2>
-                <p className="mt-1 text-[13px] sm:text-[14px] text-white/90 font-medium">
-                  {isBn
-                    ? 'শেষ তারিখের ক্যালেন্ডার · সবচেয়ে কাছেরটি সবার আগে'
-                    : 'Deadline Calendar · Closest Deadline First'}
+                <p className="mt-0.5 text-[12.5px] sm:text-[13.5px] text-white/90 font-medium leading-snug">
+                  {isBn ? 'কাছের শেষ তারিখ সবার আগে' : 'Closest deadline first'}
                 </p>
               </div>
 
-              <div className="inline-flex rounded-[16px] bg-white/15 p-1 gap-1 self-start sm:self-center">
-                <button
-                  type="button"
-                  onClick={() => setCircularStatusTab('published')}
-                  className={`min-h-[44px] px-4 rounded-[12px] text-[13.5px] font-bold transition-colors cursor-pointer ${
-                    circularStatusTab === 'published'
-                      ? 'bg-white text-[#0B6E4F] shadow-xs'
-                      : 'text-white/90 hover:bg-white/10'
-                  }`}
-                >
-                  {isBn ? 'চলমান' : 'Active'} ({localizeDigits(publishedCount, language)})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCircularStatusTab('expired')}
-                  className={`min-h-[44px] px-4 rounded-[12px] text-[13.5px] font-bold transition-colors cursor-pointer ${
-                    circularStatusTab === 'expired'
-                      ? 'bg-white text-[#1D1733] shadow-xs'
-                      : 'text-white/90 hover:bg-white/10'
-                  }`}
-                >
-                  {isBn ? 'মেয়াদোত্তীর্ণ' : 'Expired'} ({localizeDigits(expiredCount, language)})
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setCircularStatusTab((prev) => (prev === 'published' ? 'expired' : 'published'))
+                }
+                aria-pressed={circularStatusTab === 'expired'}
+                className="min-h-[40px] sm:min-h-[44px] px-4 rounded-full bg-white text-[#2563EB] hover:bg-[#EFF6FF] text-[13.5px] font-bold whitespace-nowrap shrink-0 shadow-xs transition-colors cursor-pointer"
+              >
+                {circularStatusTab === 'expired'
+                  ? isBn
+                    ? `চলমান (${localizeDigits(publishedCount, language)})`
+                    : `Active (${publishedCount})`
+                  : isBn
+                    ? 'মেয়াদোত্তীর্ণ'
+                    : 'Expired'}
+              </button>
             </div>
           </section>
 
-          {/* ৩. সার্চ ও ফিল্টার */}
+          {/* Search & Filter Row */}
           <div className="flex items-stretch gap-2.5">
-            <div className="flex-1 min-h-[48px] bg-white dark:bg-[#19142B] rounded-[20px] border border-[#E7E2F7] dark:border-[#2C2447] px-3.5 sm:px-4 flex items-center gap-2.5 shadow-[0_2px_8px_rgba(29,23,51,0.03)] focus-within:border-[#0B6E4F]">
-              <Search className="h-[18px] w-[18px] text-[#6B6384] dark:text-[#A9A1C4] shrink-0" />
+            <div className="flex-1 min-h-[48px] bg-white dark:bg-[#19142B] rounded-full border border-[#E7E2F7] dark:border-[#2C2447] px-4 flex items-center gap-2 shadow-[0_2px_8px_rgba(29,23,51,0.03)] focus-within:border-[#2563EB]">
               <input
                 type="search"
                 value={circQuery}
                 onChange={(e) => setCircQuery(e.target.value)}
                 aria-label={isBn ? 'চাকরি খুঁজুন' : 'Search jobs'}
                 placeholder={
-                  isBn ? 'প্রতিষ্ঠান, পদ, জেলা বা যোগ্যতা খুঁজুন...' : 'Search organization, post, district...'
+                  isBn ? 'প্রতিষ্ঠান বা পদ খুঁজুন' : 'Search organization or post'
                 }
-                className="w-full bg-transparent text-[14.5px] text-[#1D1733] dark:text-[#F4F1FF] placeholder:text-[#787091] dark:placeholder:text-[#8E86AB] focus:outline-none py-2.5"
+                className="w-full bg-transparent text-[14px] sm:text-[14.5px] text-[#1D1733] dark:text-[#F4F1FF] placeholder:text-[#787091] dark:placeholder:text-[#8E86AB] focus:outline-none py-2.5"
               />
               {circQuery && (
                 <button
                   type="button"
                   onClick={() => setCircQuery('')}
                   aria-label={isBn ? 'সার্চ মুছুন' : 'Clear search'}
-                  className="min-h-[44px] min-w-[44px] -mr-2 rounded-[14px] inline-flex items-center justify-center text-[#6B6384] hover:text-[#1D1733] dark:text-[#A9A1C4] dark:hover:text-white cursor-pointer"
+                  className="min-h-[40px] min-w-[40px] -mr-2 rounded-full inline-flex items-center justify-center text-[#6B6384] hover:text-[#1D1733] dark:text-[#A9A1C4] dark:hover:text-white cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -912,14 +861,18 @@ export function JobCenterModule() {
               type="button"
               onClick={() => setShowAdvancedFilters((prev) => !prev)}
               aria-expanded={showAdvancedFilters}
-              className={`min-h-[48px] px-4 sm:px-5 rounded-[20px] inline-flex items-center justify-center gap-2 text-[14px] font-bold border transition-colors cursor-pointer shrink-0 ${
+              className={`min-h-[48px] px-4 sm:px-5 rounded-full inline-flex items-center justify-center gap-1.5 text-[14px] font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 showAdvancedFilters || activeAdvancedFilterCount > 0
-                  ? 'bg-[#0B6E4F] text-white border-[#0B6E4F]'
-                  : 'bg-white dark:bg-[#19142B] text-[#1D1733] dark:text-[#F4F1FF] border-[#E7E2F7] dark:border-[#2C2447] hover:border-[#0B6E4F]/50'
+                  ? 'bg-[#2563EB] text-white border-[#2563EB]'
+                  : 'bg-white dark:bg-[#19142B] text-[#1D1733] dark:text-[#F4F1FF] border-[#E7E2F7] dark:border-[#2C2447] hover:border-[#2563EB]/50'
               }`}
             >
-              <Filter className="h-4 w-4 shrink-0" />
               <span>{isBn ? 'ফিল্টার' : 'Filter'}</span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 transition-transform ${
+                  showAdvancedFilters ? 'rotate-180' : ''
+                }`}
+              />
               {activeAdvancedFilterCount > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-[11px] font-bold tabular-nums">
                   {localizeDigits(activeAdvancedFilterCount, language)}
@@ -1041,7 +994,7 @@ export function JobCenterModule() {
                 <button
                   type="button"
                   onClick={resetCircularFilters}
-                  className="min-h-[44px] px-4 rounded-[14px] bg-[#F1EEFA] hover:bg-[#E4DDF8] dark:bg-[#251E3E] dark:hover:bg-[#312852] text-[13.5px] font-bold text-[#1D1733] dark:text-[#F4F1FF] cursor-pointer transition-colors"
+                  className="min-h-[44px] px-4 rounded-full bg-[#F1EEFA] hover:bg-[#E4DDF8] dark:bg-[#251E3E] dark:hover:bg-[#312852] text-[13.5px] font-bold text-[#1D1733] dark:text-[#F4F1FF] whitespace-nowrap cursor-pointer transition-colors"
                 >
                   {isBn ? 'সব ফিল্টার রিসেট করুন' : 'Reset Filters'}
                 </button>
@@ -1049,44 +1002,11 @@ export function JobCenterModule() {
             </div>
           )}
 
-          {/* ৪. তিনটি সংখ্যার বক্স: চলমান, মোট পদ, কাল শেষ */}
-          <section
-            aria-label={isBn ? 'চাকরির সারসংক্ষেপ' : 'Circular statistics'}
-            className="grid grid-cols-3 gap-2.5 sm:gap-4"
-          >
-            <div className="bg-white dark:bg-[#19142B] rounded-[20px] border border-[#E7E2F7] dark:border-[#2C2447] p-3.5 sm:p-5 text-center shadow-[0_2px_10px_rgba(29,23,51,0.04)]">
-              <div className="text-[24px] sm:text-[30px] font-bold leading-none tabular-nums text-[#0B6E4F] dark:text-[#34D399]">
-                {localizeDigits(publishedCount, language)}
-              </div>
-              <div className="mt-1.5 text-[12.5px] sm:text-[13.5px] font-semibold text-[#5C5470] dark:text-[#B9B2D3]">
-                {isBn ? 'চলমান' : 'Ongoing'}
-              </div>
-            </div>
-
-            <div className="bg-white dark:bg-[#19142B] rounded-[20px] border border-[#E7E2F7] dark:border-[#2C2447] p-3.5 sm:p-5 text-center shadow-[0_2px_10px_rgba(29,23,51,0.04)]">
-              <div className="text-[24px] sm:text-[30px] font-bold leading-none tabular-nums text-[#1D1733] dark:text-[#F4F1FF]">
-                {localizeDigits(totalOpenVacancies, language)}
-              </div>
-              <div className="mt-1.5 text-[12.5px] sm:text-[13.5px] font-semibold text-[#5C5470] dark:text-[#B9B2D3]">
-                {isBn ? 'মোট পদ' : 'Total Posts'}
-              </div>
-            </div>
-
-            <div className="bg-white dark:bg-[#19142B] rounded-[20px] border border-[#E7E2F7] dark:border-[#2C2447] p-3.5 sm:p-5 text-center shadow-[0_2px_10px_rgba(29,23,51,0.04)]">
-              <div className="text-[24px] sm:text-[30px] font-bold leading-none tabular-nums text-[#D9234B] dark:text-[#FB7185]">
-                {localizeDigits(endingTomorrowCount, language)}
-              </div>
-              <div className="mt-1.5 text-[12.5px] sm:text-[13.5px] font-semibold text-[#5C5470] dark:text-[#B9B2D3]">
-                {isBn ? 'কাল শেষ' : 'Ends Tomorrow'}
-              </div>
-            </div>
-          </section>
-
-          {/* ৫. ক্যাটাগরি: সব, সরকারি, ব্যাংক, শিক্ষা, প্রতিরক্ষা */}
+          {/* Category Pills: সব, সরকারি, ব্যাংক, শিক্ষা, প্রতিরক্ষা */}
           <div
             role="tablist"
             aria-label={isBn ? 'চাকরির ক্যাটাগরি' : 'Job categories'}
-            className="flex items-center gap-2 overflow-x-auto pb-1"
+            className="flex items-center gap-2 overflow-x-auto pb-0.5"
           >
             {categoryTabs.map((cat) => {
               const active = circCategory === cat.id;
@@ -1097,10 +1017,10 @@ export function JobCenterModule() {
                   aria-selected={active}
                   type="button"
                   onClick={() => setCircCategory(cat.id)}
-                  className={`min-h-[44px] px-4 sm:px-5 rounded-[16px] text-[14px] font-semibold whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                  className={`min-h-[44px] px-5 rounded-full text-[14px] font-bold whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#0B6E4F] text-white border-[#0B6E4F] shadow-xs'
-                      : 'bg-white dark:bg-[#19142B] text-[#1D1733] dark:text-[#E5E0F7] border-[#E5DFF6] dark:border-[#2D2548] hover:border-[#0B6E4F]/50'
+                      ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-xs'
+                      : 'bg-white dark:bg-[#19142B] text-[#1D1733] dark:text-[#E5E0F7] border-[#E5DFF6] dark:border-[#2D2548] hover:border-[#2563EB]/50'
                   }`}
                 >
                   {cat.label}
@@ -1109,7 +1029,7 @@ export function JobCenterModule() {
             })}
           </div>
 
-          {/* ৬. কার্ড: বাঁয়ে শেষ তারিখের রঙিন ব্লক, বাকি দিন, প্রতিষ্ঠান, পদসংখ্যা, আবেদন পদ্ধতি ও দুটি বাটন */}
+          {/* Uniform Circular Cards (Inside top-left 60x72 date block, NO side bar) */}
           {circularsLoading ? (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-4">
               <CardSkeleton rows={3} />
@@ -1118,7 +1038,7 @@ export function JobCenterModule() {
           ) : filteredCirculars.length === 0 ? (
             <div className="bg-white dark:bg-[#19142B] rounded-[20px] border border-[#E7E2F7] dark:border-[#2C2447] p-4 shadow-[0_2px_10px_rgba(29,23,51,0.04)]">
               <EmptyState
-                icon={<Sparkles className="h-5 w-5 text-[#0B6E4F]" />}
+                icon={<Sparkles className="h-5 w-5 text-[#2563EB]" />}
                 title={
                   circularStatusTab === 'expired'
                     ? isBn
@@ -1176,124 +1096,131 @@ export function JobCenterModule() {
                   language,
                 );
                 const vacancyNum = extractVacancyNumber(circ.vacancyCount);
+                const missingText = isBn ? 'মূল বিজ্ঞপ্তিতে দেখুন' : 'See official notice';
                 const vacancyDisplay =
                   vacancyNum > 0
                     ? isBn
                       ? `${localizeDigits(vacancyNum, 'bn')} পদ`
                       : `${vacancyNum} Posts`
                     : formatNoticeValue(circ.vacancyCount, language);
-                const showPostSubtitle =
-                  circ.postTitle &&
-                  circ.postTitle !== 'উল্লেখ নেই' &&
-                  circ.postTitle.trim().toLowerCase() !==
-                    circ.organizationName.trim().toLowerCase();
+                const metaLine =
+                  vacancyDisplay === missingText && modeLabel === missingText
+                    ? missingText
+                    : `${vacancyDisplay} · ${modeLabel}`;
+
+                const formattedPostTitle = formatNoticeValue(circ.postTitle, language);
+                const splitSeparator = formattedPostTitle.includes(' — ')
+                  ? ' — '
+                  : formattedPostTitle.includes(' | ')
+                    ? ' | '
+                    : '';
+                const [primaryPostTitle, ...restDeptParts] = splitSeparator
+                  ? formattedPostTitle.split(splitSeparator)
+                  : [formattedPostTitle];
+                const departmentSubtitle = restDeptParts.join(' — ').trim();
 
                 return (
                   <article
                     key={circ.id}
-                    className="flex items-stretch gap-3 sm:gap-3.5 min-w-0"
+                    className="min-w-0 bg-white dark:bg-[#19142B] rounded-[20px] p-4 border border-[#ECE8F8] dark:border-[#2C2447] shadow-[0_3px_14px_rgba(29,23,51,0.05)]"
                   >
-                    {/* বাঁয়ে শেষ তারিখের রঙিন ব্লক */}
-                    <div
-                      className="w-[68px] sm:w-[76px] shrink-0 rounded-[20px] flex flex-col items-center justify-center text-white px-2 py-3 select-none shadow-sm"
-                      style={{ backgroundColor: accent.hex }}
-                      aria-label={
-                        circ.applicationDeadline
-                          ? formatDateBD(circ.applicationDeadline, language)
-                          : isBn
-                            ? 'শেষ তারিখ উল্লেখ নেই'
-                            : 'Deadline in notice'
-                      }
-                    >
-                      {deadlineParts ? (
-                        <>
-                          <span className="text-[25px] sm:text-[28px] font-bold leading-none tabular-nums">
-                            {deadlineParts.day}
-                          </span>
-                          <span className="text-[13px] font-medium mt-1 leading-none opacity-95">
-                            {deadlineParts.month}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <Calendar className="h-5 w-5 opacity-95" />
-                          <span className="text-[11px] font-semibold mt-1 leading-tight text-center">
-                            {isBn ? 'দেখুন' : 'Notice'}
-                          </span>
-                        </>
-                      )}
-                    </div>
-
-                    {/* ডানে সাদা কার্ড (rounded-[20px], curved colored left edge) */}
-                    <div className="flex-1 min-w-0 bg-white dark:bg-[#19142B] rounded-[20px] relative overflow-hidden p-4 sm:p-5 border border-[#ECE8F8] dark:border-[#2C2447] shadow-[0_3px_14px_rgba(29,23,51,0.05)] flex flex-col justify-between gap-3">
-                      <span
-                        aria-hidden="true"
-                        className="absolute left-0 top-0 bottom-0 w-[6px]"
+                    <div className="flex items-start gap-3.5 min-w-0">
+                      {/* Inside top-left 60x72px colored date block */}
+                      <div
+                        className="w-[60px] h-[72px] shrink-0 rounded-[16px] flex flex-col items-center justify-center text-white px-1.5 select-none shadow-xs"
                         style={{ backgroundColor: accent.hex }}
-                      />
+                        aria-label={
+                          circ.applicationDeadline
+                            ? formatDateBD(circ.applicationDeadline, language)
+                            : missingText
+                        }
+                      >
+                        {deadlineParts ? (
+                          <>
+                            <span className="text-[24px] font-bold leading-none tabular-nums">
+                              {deadlineParts.day}
+                            </span>
+                            <span className="text-[12.5px] font-medium mt-1 leading-none opacity-95">
+                              {deadlineParts.month}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <Calendar className="h-5 w-5 opacity-95" />
+                            <span className="text-[11px] font-semibold mt-1 leading-tight text-center">
+                              {isBn ? 'দেখুন' : 'Notice'}
+                            </span>
+                          </>
+                        )}
+                      </div>
 
-                      <div className="pl-2.5 space-y-1">
+                      {/* Right content column */}
+                      <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2">
-                          <h3 className="text-[17px] sm:text-[18px] font-bold text-[#1D1733] dark:text-[#F4F1FF] leading-snug break-words">
+                          <p className="text-[13px] font-medium text-[#5C5470] dark:text-[#B9B2D3] leading-snug break-words">
                             {formatNoticeValue(circ.organizationName, language)}
-                          </h3>
+                          </p>
                           {circ.isRevised && (
-                            <span className="shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#FFF4E5] text-[#D96B08] dark:bg-[#D96B08]/20 dark:text-[#FB923C]">
+                            <span className="shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#FFF4E5] text-[#D96B08] dark:bg-[#D96B08]/20 dark:text-[#FB923C] whitespace-nowrap">
                               {isBn ? 'সংশোধিত' : 'Revised'}
                             </span>
                           )}
                         </div>
 
-                        {showPostSubtitle && (
-                          <p className="text-[13.5px] font-medium text-[#4A4263] dark:text-[#C5BEDD] line-clamp-1">
-                            {circ.postTitle}
+                        <h3 className="mt-0.5 text-[17px] sm:text-[18px] font-bold text-[#1D1733] dark:text-[#F4F1FF] leading-snug break-words">
+                          {primaryPostTitle}
+                        </h3>
+
+                        {departmentSubtitle && (
+                          <p className="mt-0.5 text-[13.5px] font-medium text-[#4A4263] dark:text-[#C5BEDD] leading-snug break-words">
+                            {departmentSubtitle}
                           </p>
                         )}
 
-                        <p className="text-[13.5px] font-medium text-[#5C5470] dark:text-[#B9B2D3]">
-                          {vacancyDisplay} · {modeLabel}
+                        <p className="mt-1 text-[13px] font-medium text-[#5C5470] dark:text-[#B9B2D3]">
+                          {metaLine}
                         </p>
 
-                        <p className={`text-[14px] font-bold pt-0.5 ${accent.softTextClass}`}>
+                        <p className={`mt-1 text-[13.5px] sm:text-[14px] font-bold ${accent.softTextClass}`}>
                           {countdownText}
                         </p>
-                      </div>
 
-                      {/* দুটি বাটন (min-h-[44px]) */}
-                      <div className="pl-2.5 grid grid-cols-2 gap-2.5 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDetailFocusRules(false);
-                            setSelectedCircular(circ);
-                          }}
-                          className="min-h-[44px] px-3 rounded-[14px] bg-[#F1EEFA] hover:bg-[#E4DDF8] dark:bg-[#251E3E] dark:hover:bg-[#312852] text-[#1D1733] dark:text-[#F4F1FF] text-[14px] font-bold inline-flex items-center justify-center transition-colors cursor-pointer"
-                        >
-                          {isBn ? 'বিস্তারিত' : 'Details'}
-                        </button>
-
-                        {onlineApply && safeApplyUrl ? (
-                          <a
-                            href={safeApplyUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="min-h-[44px] px-3 rounded-[14px] bg-[#0B6E4F] hover:bg-[#09593F] text-white text-[14px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
-                          >
-                            <span>{isBn ? 'আবেদন করুন' : 'Apply Now'}</span>
-                            <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                          </a>
-                        ) : (
+                        {/* Action buttons on single line */}
+                        <div className="grid grid-cols-2 gap-2.5 mt-3">
                           <button
                             type="button"
                             onClick={() => {
-                              setDetailFocusRules(true);
+                              setDetailFocusRules(false);
                               setSelectedCircular(circ);
                             }}
-                            className="min-h-[44px] px-3 rounded-[14px] bg-[#1D1733] hover:bg-[#2D254B] dark:bg-[#0B6E4F] dark:hover:bg-[#09593F] text-white text-[14px] font-bold inline-flex items-center justify-center transition-colors cursor-pointer"
+                            className="min-h-[44px] px-3 rounded-[12px] whitespace-nowrap bg-[#F1EEFA] hover:bg-[#E4DDF8] dark:bg-[#251E3E] dark:hover:bg-[#312852] text-[#1D1733] dark:text-[#F4F1FF] text-[13.5px] sm:text-[14px] font-bold inline-flex items-center justify-center transition-colors cursor-pointer"
                           >
-                            {isBn ? 'আবেদনের নিয়ম' : 'Apply Rules'}
+                            {isBn ? 'বিস্তারিত' : 'Details'}
                           </button>
-                        )}
+
+                          {onlineApply && safeApplyUrl ? (
+                            <a
+                              href={safeApplyUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="min-h-[44px] px-3 rounded-[12px] whitespace-nowrap bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13.5px] sm:text-[14px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
+                            >
+                              <span>{isBn ? 'আবেদন করুন' : 'Apply Now'}</span>
+                              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                            </a>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDetailFocusRules(true);
+                                setSelectedCircular(circ);
+                              }}
+                              className="min-h-[44px] px-3 rounded-[12px] whitespace-nowrap bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13.5px] sm:text-[14px] font-bold inline-flex items-center justify-center transition-colors cursor-pointer"
+                            >
+                              {isBn ? 'আবেদনের নিয়ম' : 'Apply Rules'}
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </article>

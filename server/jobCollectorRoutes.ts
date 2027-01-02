@@ -145,7 +145,9 @@ export async function runSourceScan(
         itemsFound = candidates.length;
 
         let failedCount = 0;
-        for (const cand of candidates.slice(0, 6)) {
+        const maxCandidates =
+          source.source_group === 'govt_university' || /du\.ac\.bd/i.test(targetUrl) ? 10 : 6;
+        for (const cand of candidates.slice(0, maxCandidates)) {
           try {
             const outcome = await extractCircularWithAiPayloadFromInput(supabase, {
               circularUrl: cand.url,
@@ -160,9 +162,17 @@ export async function runSourceScan(
               respectRobotsTxt: source.respect_robots_txt,
             });
             candidateResults.push({ url: cand.url, ...outcome });
-            if (outcome.outcome === 'created') newCirculars += 1;
-            else if (outcome.outcome === 'duplicate') duplicatesFound += 1;
-            else if (outcome.outcome === 'revised') revisedFound += 1;
+            if (typeof outcome.createdCount === 'number' || typeof outcome.duplicateCount === 'number') {
+              newCirculars += outcome.createdCount ?? 0;
+              duplicatesFound += outcome.duplicateCount ?? 0;
+              revisedFound += outcome.revisedCount ?? 0;
+            } else if (outcome.outcome === 'created') {
+              newCirculars += 1;
+            } else if (outcome.outcome === 'duplicate') {
+              duplicatesFound += 1;
+            } else if (outcome.outcome === 'revised') {
+              revisedFound += 1;
+            }
           } catch (candErr) {
             failedCount += 1;
             candidateResults.push({
@@ -173,7 +183,7 @@ export async function runSourceScan(
           }
         }
 
-        if (failedCount > 0 && failedCount === Math.min(candidates.length, 6)) {
+        if (failedCount > 0 && failedCount === Math.min(candidates.length, maxCandidates)) {
           finalStatus = 'partial';
           errorMessage = 'কিছু লিংক প্রসেস করতে সমস্যা হয়েছে (Extraction Log দেখুন)।';
         } else if (failedCount > 0) {

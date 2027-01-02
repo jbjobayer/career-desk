@@ -47,53 +47,18 @@ export async function detectDuplicateOrRevision(
   extracted: ExtractedCircularData,
   circularUrl: string,
   contentHash: string,
+  options: { isSplitMultiNotice?: boolean } = {},
 ): Promise<DuplicateMatchResult> {
   const canonicalUrlHash = sha256(circularUrl);
   const fingerprint = buildDedupFingerprint(extracted);
 
-  // 1. Check exact URL match in main circulars or source references
-  const { data: urlMatch } = await supabase
-    .from('job_circulars')
-    .select('*')
-    .eq('canonical_url_hash', canonicalUrlHash)
-    .is('duplicate_of_id', null)
-    .neq('verification_status', 'rejected')
-    .limit(1)
-    .maybeSingle();
-
-  if (urlMatch) {
-    const existing = urlMatch as Record<string, unknown>;
-    return evaluateRevisionVsDuplicate(existing, extracted, contentHash);
-  }
-
-  const { data: refMatch } = await supabase
-    .from('job_circular_sources')
-    .select('circular_id')
-    .eq('reference_url', circularUrl)
-    .limit(1)
-    .maybeSingle();
-
-  if (refMatch?.circular_id) {
-    const { data: linked } = await supabase
-      .from('job_circulars')
-      .select('*')
-      .eq('id', refMatch.circular_id)
-      .maybeSingle();
-    if (linked) {
-      return evaluateRevisionVsDuplicate(
-        linked as Record<string, unknown>,
-        extracted,
-        contentHash,
-      );
-    }
-  }
-
-  // 2. Check exact dedup fingerprint
+  // 1. Check exact fingerprint first (strictest match: same org + post + circular no + deadline)
   const { data: fpMatch } = await supabase
     .from('job_circulars')
     .select('*')
     .eq('dedup_fingerprint', fingerprint)
     .is('duplicate_of_id', null)
+    .neq('verification_status', 'rejected')
     .limit(1)
     .maybeSingle();
 
@@ -105,14 +70,68 @@ export async function detectDuplicateOrRevision(
     );
   }
 
-  // 3. Check recent circulars (last 120) across org + post + circular_number + dates
+  // 2. Check URL match ONLY when post title & deadline match (never merge distinct DU notices on one page)
+  if (!options.isSplitMultiNotice) {
+    const { data: urlMatches } = await supabase
+      .from('job_circulars')
+      .select('*')
+      .eq('canonical_url_hash', canonicalUrlHash)
+      .is('duplicate_of_id', null)
+      .neq('verification_status', 'rejected')
+      .limit(10);
+
+    for (const row of (urlMatches ?? []) as Array<Record<string, unknown>>) {
+      const postSim = tokenJaccardSimilarity(String(row.post_title ?? ''), extracted.post_title);
+      const rowDeadline = String(row.application_deadline ?? '');
+      const sameOrSingleDeadline =
+        !extracted.application_deadline ||
+        !rowDeadline ||
+        extracted.application_deadline === rowDeadline ||
+        extracted.is_revision;
+      if (postSim >= 0.65 && sameOrSingleDeadline) {
+        return evaluateRevisionVsDuplicate(row, extracted, contentHash);
+      }
+    }
+
+    const { data: refMatches } = await supabase
+      .from('job_circular_sources')
+      .select('circular_id')
+      .eq('reference_url', circularUrl)
+      .limit(10);
+
+    if (refMatches && refMatches.length > 0) {
+      const ids = refMatches.map((r) => r.circular_id).filter(Boolean);
+      if (ids.length > 0) {
+        const { data: linkedRows } = await supabase
+          .from('job_circulars')
+          .select('*')
+          .in('id', ids)
+          .is('duplicate_of_id', null)
+          .neq('verification_status', 'rejected');
+        for (const row of (linkedRows ?? []) as Array<Record<string, unknown>>) {
+          const postSim = tokenJaccardSimilarity(String(row.post_title ?? ''), extracted.post_title);
+          const rowDeadline = String(row.application_deadline ?? '');
+          const sameOrSingleDeadline =
+            !extracted.application_deadline ||
+            !rowDeadline ||
+            extracted.application_deadline === rowDeadline ||
+            extracted.is_revision;
+          if (postSim >= 0.65 && sameOrSingleDeadline) {
+            return evaluateRevisionVsDuplicate(row, extracted, contentHash);
+          }
+        }
+      }
+    }
+  }
+
+  // 3. Check recent circulars (last 150) across org + post + circular_number + dates
   const { data: recentRows } = await supabase
     .from('job_circulars')
     .select('*')
     .is('duplicate_of_id', null)
     .neq('verification_status', 'rejected')
     .order('created_at', { ascending: false })
-    .limit(120);
+    .limit(150);
 
   const normCircNo = normalizeCompareText(extracted.circular_number);
 
@@ -126,8 +145,17 @@ export async function detectDuplicateOrRevision(
     const orgSim = tokenJaccardSimilarity(rowOrg, extracted.organization_name);
     const postSim = tokenJaccardSimilarity(rowPost, extracted.post_title);
 
-    // Same circular number from same org -> definitely duplicate or revision!
-    if (normCircNo && rowCircNo && normCircNo === rowCircNo && orgSim >= 0.55) {
+    // Explicitly different circular numbers without revision flag => distinct notices!
+    if (normCircNo && rowCircNo && normCircNo !== rowCircNo && !extracted.is_revision) {
+      continue;
+    }
+
+    // Same circular number AND matching post title from same org => duplicate or revision
+    const postCompatible =
+      postSim >= 0.65 ||
+      extracted.post_title === 'উল্লেখ নেই' ||
+      rowPost === 'উল্লেখ নেই';
+    if (normCircNo && rowCircNo && normCircNo === rowCircNo && orgSim >= 0.55 && postCompatible) {
       return evaluateRevisionVsDuplicate(row, extracted, contentHash);
     }
 
@@ -157,11 +185,11 @@ export async function detectDuplicateOrRevision(
 
     if (
       orgSim >= 0.72 &&
-      postSim >= 0.7 &&
+      postSim >= 0.75 &&
       (sameDeadline ||
-        samePublished ||
+        (samePublished && (!extracted.application_deadline || !rowDeadline || sameDeadline)) ||
         extracted.is_revision ||
-        (orgSim >= 0.8 && postSim >= 0.78 && (changedDeadlineClose || examAddedOrChanged)))
+        (orgSim >= 0.85 && postSim >= 0.85 && (changedDeadlineClose || examAddedOrChanged)))
     ) {
       return evaluateRevisionVsDuplicate(row, extracted, contentHash);
     }

@@ -272,7 +272,7 @@ export function discoverCandidatesFromPayload(
 
   for (const m of bodyText.matchAll(anchorRegex)) {
     const href = (m[1] ?? '').trim();
-    const title = htmlToReadableText(m[2] ?? '').slice(0, 220);
+    const rawTitle = htmlToReadableText(m[2] ?? '').slice(0, 220);
     if (!href || href.startsWith('#') || href.startsWith('javascript:') || href.startsWith('mailto:')) {
       continue;
     }
@@ -287,7 +287,21 @@ export function discoverCandidatesFromPayload(
     if (seen.has(abs)) continue;
     seen.add(abs);
 
-    const score = scoreCandidateRelevance(abs, title, hints);
+    const idx = m.index ?? 0;
+    const isGenericLink = /^(view|details|read\s*more|download|বিস্তারিত|ডাউনলোড|দেখুন)$/i.test(
+      rawTitle.trim(),
+    );
+    const contextText = isGenericLink
+      ? htmlToReadableText(
+          bodyText.slice(Math.max(0, idx - 240), Math.min(bodyText.length, idx + (m[0]?.length ?? 0) + 120)),
+        ).slice(0, 240)
+      : '';
+    const title = isGenericLink && contextText ? contextText : rawTitle;
+
+    let score = scoreCandidateRelevance(abs, title, hints);
+    if (/(\/webPost\/|\/notice|প্রভাষক|সহকারী\s*অধ্যাপক|অধ্যাপক)/i.test(`${abs} ${title}`)) {
+      score += 4;
+    }
     if (score >= 5) {
       const fileTypeHint = /\.pdf(\?|$)/i.test(abs)
         ? 'pdf'
@@ -308,7 +322,7 @@ export function discoverCandidatesFromPayload(
 
   return scored
     .sort((a, b) => b.score - a.score)
-    .slice(0, 10)
+    .slice(0, 14)
     .map((x) => x.cand);
 }
 

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
-  extractAndVerifyCircularWithAi,
+  extractAndVerifyCircularsWithAi,
   resolveVerificationDecision,
 } from './jobAiExtractor';
 import {
@@ -13,6 +13,7 @@ import type { CircularCategory, JobSector } from './jobCollectorTypes';
 import {
   buildDedupFingerprint,
   detectDuplicateOrRevision,
+  normalizeCompareText,
   sha256,
 } from './jobDuplicateDetector';
 import {
@@ -42,6 +43,10 @@ export interface IngestPipelineInput {
 export interface IngestPipelineResult {
   outcome: 'created' | 'duplicate' | 'revised' | 'skipped';
   circularId?: string;
+  circularIds?: string[];
+  createdCount?: number;
+  duplicateCount?: number;
+  revisedCount?: number;
   status?: string;
   confidenceScore?: number;
   message: string;
@@ -269,8 +274,8 @@ export async function extractCircularWithAiPayloadFromInput(
     }
   }
 
-  // AI Extraction & Cross-Verification
-  const extracted = await extractAndVerifyCircularWithAi({
+  // AI Extraction & Cross-Verification (supports multi-notice pages like DU/universities)
+  const extractedList = await extractAndVerifyCircularsWithAi({
     sourceUrl: effectiveUrl.startsWith('http') ? effectiveUrl : fileUrl || 'https://careerdesk.app',
     sourceName: input.sourceName,
     titleHint: input.titleHint,
@@ -284,262 +289,313 @@ export async function extractCircularWithAiPayloadFromInput(
     imageMimeType: fileMimeType,
   });
 
-  if (!extracted.is_valid_job_circular) {
+  const validList = extractedList.filter((item) => item.is_valid_job_circular);
+  if (validList.length === 0) {
+    const first = extractedList[0];
     await supabase.from('job_circular_extraction_logs').insert({
       source_id: input.sourceId ?? null,
       source_url: effectiveUrl,
       extraction_method: extractionMethod,
       ai_model: 'gemini-helium',
       pages_processed: pagesProcessed,
-      confidence_score: extracted.confidence_score,
+      confidence_score: first?.confidence_score ?? 0,
       verification_status: 'rejected',
       raw_excerpt: webpageExcerpt.slice(0, 600),
-      verification_checks: extracted.verification_notes,
+      verification_checks: first?.verification_notes ?? {},
       error_message: 'বৈধ চাকরির বিজ্ঞপ্তি হিসেবে শনাক্ত হয়নি।',
     });
     return {
       outcome: 'skipped',
       status: 'rejected',
-      confidenceScore: extracted.confidence_score,
+      confidenceScore: first?.confidence_score ?? 0,
       message: 'লিংক/ফাইলটি বৈধ চাকরির সার্কুলার হিসেবে শনাক্ত হয়নি।',
     };
   }
 
   const canonicalUrl = effectiveUrl.startsWith('http') ? effectiveUrl : fileUrl || effectiveUrl;
-  const dupCheck = await detectDuplicateOrRevision(supabase, extracted, canonicalUrl, contentHash);
+  const isSplitMultiNotice = validList.length > 1;
+  const baseCanonicalHash = sha256(canonicalUrl);
 
-  if (dupCheck.kind === 'exact_duplicate' && dupCheck.existingCircular) {
-    const existingId = String(dupCheck.existingCircular.id);
+  const { data: existingBaseRows } = await supabase
+    .from('job_circulars')
+    .select('id')
+    .eq('canonical_url_hash', baseCanonicalHash)
+    .is('duplicate_of_id', null)
+    .limit(1);
+  let baseCanonicalHashInUse = Boolean(existingBaseRows && existingBaseRows.length > 0);
+
+  const circularIds: string[] = [];
+  let createdCount = 0;
+  let duplicateCount = 0;
+  let revisedCount = 0;
+  let lastStatus = 'needs_review';
+  let lastConfidence = validList[0].confidence_score;
+  let lastResultMessage = '';
+
+  for (let noticeIdx = 0; noticeIdx < validList.length; noticeIdx += 1) {
+    const extracted = validList[noticeIdx];
+    const dupCheck = await detectDuplicateOrRevision(
+      supabase,
+      extracted,
+      canonicalUrl,
+      contentHash,
+      { isSplitMultiNotice },
+    );
+
+    if (dupCheck.kind === 'exact_duplicate' && dupCheck.existingCircular) {
+      const existingId = String(dupCheck.existingCircular.id);
+      await supabase.from('job_circular_sources').upsert(
+        {
+          circular_id: existingId,
+          source_id: input.sourceId ?? null,
+          source_name: input.sourceName,
+          reference_url: canonicalUrl,
+          file_url: fileUrl,
+          content_hash: contentHash,
+          is_primary: false,
+        },
+        { onConflict: 'circular_id,reference_url' },
+      );
+
+      duplicateCount += 1;
+      circularIds.push(existingId);
+      lastStatus = String(dupCheck.existingCircular.verification_status ?? 'published');
+      lastConfidence = extracted.confidence_score;
+      lastResultMessage =
+        'ডুপ্লিকেট বিজ্ঞপ্তি শনাক্ত হয়েছে; মূল রেকর্ডের Source Reference হিসেবে যুক্ত করা হয়েছে।';
+      continue;
+    }
+
+    const { status, officialDomainVerified } = resolveVerificationDecision(
+      extracted,
+      input.isOfficialSource,
+      canonicalUrl,
+    );
+
+    if (dupCheck.kind === 'revision' && dupCheck.existingCircular) {
+      const existing = dupCheck.existingCircular;
+      const existingId = String(existing.id);
+
+      const nextDeadline = (extracted.application_deadline ?? existing.application_deadline) as string | null;
+      const nextDeadlineText =
+        extracted.application_deadline_text !== 'উল্লেখ নেই'
+          ? extracted.application_deadline_text
+          : existing.application_deadline_text;
+      const nextVacancy =
+        extracted.vacancy_count !== 'উল্লেখ নেই'
+          ? extracted.vacancy_count
+          : existing.vacancy_count;
+      const nextExam = extracted.exam_date ?? existing.exam_date;
+      const todayDhaka = new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);
+      const nextDeadlineExpired = Boolean(nextDeadline && nextDeadline < todayDhaka);
+
+      const reactivatedStatus = nextDeadlineExpired
+        ? 'expired'
+        : status === 'published'
+          ? 'published'
+          : 'needs_review';
+
+      await supabase.from('job_circular_update_history').insert({
+        circular_id: existingId,
+        change_type: dupCheck.changeType ?? 'revised_circular',
+        change_summary: dupCheck.changeSummary ?? 'সংশোধিত বিজ্ঞপ্তি পাওয়া গেছে।',
+        previous_snapshot: {
+          application_deadline: existing.application_deadline,
+          application_deadline_text: existing.application_deadline_text,
+          exam_date: existing.exam_date,
+          vacancy_count: existing.vacancy_count,
+          verification_status: existing.verification_status,
+        },
+        new_snapshot: {
+          application_deadline: nextDeadline,
+          application_deadline_text: nextDeadlineText,
+          exam_date: nextExam,
+          vacancy_count: nextVacancy,
+          verification_status: reactivatedStatus,
+        },
+        source_url: canonicalUrl,
+      });
+
+      await supabase
+        .from('job_circulars')
+        .update({
+          application_deadline: nextDeadline,
+          application_deadline_text: nextDeadlineText,
+          exam_date: nextExam,
+          exam_date_text: extracted.exam_date_text || existing.exam_date_text,
+          vacancy_count: nextVacancy,
+          circular_file_url: fileUrl || existing.circular_file_url,
+          circular_file_storage_path: storagePath || existing.circular_file_storage_path,
+          is_revised: true,
+          content_hash: contentHash || existing.content_hash,
+          verification_status: reactivatedStatus,
+          confidence_score: extracted.confidence_score,
+          verification_notes: extracted.verification_notes,
+          expiry_checked_at: new Date().toISOString(),
+          ...(reactivatedStatus === 'published' && !existing.published_at
+            ? { published_at: new Date().toISOString() }
+            : {}),
+        })
+        .eq('id', existingId);
+
+      if (reactivatedStatus === 'published') {
+        await supabase.from('job_notifications').insert({
+          circular_id: existingId,
+          notification_type: dupCheck.changeType === 'exam_date_updated' ? 'exam_date' : 'revised_circular',
+          title: `${extracted.organization_name} — ${extracted.post_title}`,
+          message: dupCheck.changeSummary ?? 'সংশোধিত সার্কুলার প্রকাশিত হয়েছে।',
+          target_url: canonicalUrl,
+        });
+      }
+
+      revisedCount += 1;
+      circularIds.push(existingId);
+      lastStatus = String(reactivatedStatus);
+      lastConfidence = extracted.confidence_score;
+      lastResultMessage =
+        dupCheck.changeSummary ?? 'সংশোধিত বিজ্ঞপ্তি Update History সহ হালনাগাদ হয়েছে।';
+      continue;
+    }
+
+    // Insert Brand-New Circular (each DU / multi-notice post gets a unique canonicalUrlHash if needed)
+    const canonicalUrlHash =
+      isSplitMultiNotice || baseCanonicalHashInUse
+        ? sha256(
+            `${canonicalUrl}#notice:${normalizeCompareText(extracted.organization_name)}|${normalizeCompareText(extracted.post_title)}|${normalizeCompareText(extracted.circular_number)}|${extracted.application_deadline ?? noticeIdx}`,
+          )
+        : baseCanonicalHash;
+    baseCanonicalHashInUse = true;
+    const fingerprint = buildDedupFingerprint(extracted);
+
+    const { data: inserted, error: insertErr } = await supabase
+      .from('job_circulars')
+      .insert({
+        primary_source_id: input.sourceId ?? null,
+        source_type: 'automatic',
+        sector: extracted.sector,
+        category: extracted.category,
+        organization_name: extracted.organization_name,
+        post_title: extracted.post_title,
+        vacancy_count: extracted.vacancy_count,
+        job_type: extracted.job_type,
+        educational_qualification: extracted.educational_qualification,
+        experience_requirement: extracted.experience_requirement,
+        age_limit: extracted.age_limit,
+        gender_requirement: extracted.gender_requirement,
+        salary_grade: extracted.salary_grade,
+        application_start_date: extracted.application_start_date,
+        application_start_text: extracted.application_start_text,
+        application_deadline: extracted.application_deadline,
+        application_deadline_text: extracted.application_deadline_text,
+        application_fee: extracted.application_fee,
+        application_process: extracted.application_process,
+        organization_address: extracted.organization_address,
+        circular_file_url: fileUrl,
+        circular_file_storage_path: storagePath,
+        circular_file_type: fileType,
+        official_circular_url: canonicalUrl.startsWith('http') ? canonicalUrl : fileUrl,
+        official_application_url: extracted.official_application_url,
+        published_date: extracted.published_date,
+        published_date_text: extracted.published_date_text,
+        circular_number: extracted.circular_number,
+        organization_logo_url: orgLogoUrl,
+        division: extracted.division,
+        district: extracted.district,
+        education_level: extracted.education_level,
+        salary_min: extracted.salary_min,
+        salary_max: extracted.salary_max,
+        exam_date: extracted.exam_date,
+        exam_date_text: extracted.exam_date_text,
+        summary: extracted.summary,
+        dedup_fingerprint: fingerprint,
+        canonical_url_hash: canonicalUrlHash,
+        content_hash: contentHash,
+        confidence_score: extracted.confidence_score,
+        verification_status: status,
+        verification_notes: extracted.verification_notes,
+        is_official_verified: officialDomainVerified,
+        published_at: status === 'published' ? new Date().toISOString() : null,
+        created_by: input.adminUserId ?? null,
+      })
+      .select('id, verification_status')
+      .single();
+
+    if (insertErr || !inserted) {
+      throw new Error(insertErr?.message || 'ডাটাবেসে সার্কুলার সংরক্ষণ ব্যর্থ হয়েছে।');
+    }
+
+    const newId = String(inserted.id);
+
     await supabase.from('job_circular_sources').upsert(
       {
-        circular_id: existingId,
+        circular_id: newId,
         source_id: input.sourceId ?? null,
         source_name: input.sourceName,
         reference_url: canonicalUrl,
         file_url: fileUrl,
         content_hash: contentHash,
-        is_primary: false,
+        is_primary: true,
       },
       { onConflict: 'circular_id,reference_url' },
     );
 
-    return {
-      outcome: 'duplicate',
-      circularId: existingId,
-      status: String(dupCheck.existingCircular.verification_status ?? 'published'),
-      confidenceScore: extracted.confidence_score,
-      message: 'ডুপ্লিকেট বিজ্ঞপ্তি শনাক্ত হয়েছে; মূল রেকর্ডের Source Reference হিসেবে যুক্ত করা হয়েছে।',
-    };
-  }
-
-  const { status, officialDomainVerified } = resolveVerificationDecision(
-    extracted,
-    input.isOfficialSource,
-    canonicalUrl,
-  );
-
-  // Revision / Deadline extension / Exam date announcement
-  if (dupCheck.kind === 'revision' && dupCheck.existingCircular) {
-    const existing = dupCheck.existingCircular;
-    const existingId = String(existing.id);
-
-    const nextDeadline = (extracted.application_deadline ?? existing.application_deadline) as string | null;
-    const nextDeadlineText =
-      extracted.application_deadline_text !== 'উল্লেখ নেই'
-        ? extracted.application_deadline_text
-        : existing.application_deadline_text;
-    const nextVacancy =
-      extracted.vacancy_count !== 'উল্লেখ নেই'
-        ? extracted.vacancy_count
-        : existing.vacancy_count;
-    const nextExam = extracted.exam_date ?? existing.exam_date;
-    const todayDhaka = new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);
-    const nextDeadlineExpired = Boolean(nextDeadline && nextDeadline < todayDhaka);
-
-    const reactivatedStatus = nextDeadlineExpired
-      ? 'expired'
-      : status === 'published'
-        ? 'published'
-        : 'needs_review';
-
-    await supabase.from('job_circular_update_history').insert({
-      circular_id: existingId,
-      change_type: dupCheck.changeType ?? 'revised_circular',
-      change_summary: dupCheck.changeSummary ?? 'সংশোধিত বিজ্ঞপ্তি পাওয়া গেছে।',
-      previous_snapshot: {
-        application_deadline: existing.application_deadline,
-        application_deadline_text: existing.application_deadline_text,
-        exam_date: existing.exam_date,
-        vacancy_count: existing.vacancy_count,
-        verification_status: existing.verification_status,
-      },
-      new_snapshot: {
-        application_deadline: nextDeadline,
-        application_deadline_text: nextDeadlineText,
-        exam_date: nextExam,
-        vacancy_count: nextVacancy,
-        verification_status: reactivatedStatus,
-      },
+    await supabase.from('job_circular_extraction_logs').insert({
+      circular_id: newId,
+      source_id: input.sourceId ?? null,
       source_url: canonicalUrl,
+      extraction_method: extractionMethod,
+      ai_model: 'gemini-helium',
+      pages_processed: pagesProcessed,
+      confidence_score: extracted.confidence_score,
+      verification_status: status,
+      raw_excerpt: (webpageExcerpt || pdfPageTexts[0]?.text || '').slice(0, 600),
+      verification_checks: extracted.verification_notes,
     });
 
-    await supabase
-      .from('job_circulars')
-      .update({
-        application_deadline: nextDeadline,
-        application_deadline_text: nextDeadlineText,
-        exam_date: nextExam,
-        exam_date_text: extracted.exam_date_text || existing.exam_date_text,
-        vacancy_count: nextVacancy,
-        circular_file_url: fileUrl || existing.circular_file_url,
-        circular_file_storage_path: storagePath || existing.circular_file_storage_path,
-        is_revised: true,
-        content_hash: contentHash || existing.content_hash,
-        verification_status: reactivatedStatus,
-        confidence_score: extracted.confidence_score,
-        verification_notes: extracted.verification_notes,
-        expiry_checked_at: new Date().toISOString(),
-        ...(reactivatedStatus === 'published' && !existing.published_at
-          ? { published_at: new Date().toISOString() }
-          : {}),
-      })
-      .eq('id', existingId);
+    if (status === 'published') {
+      const notifType =
+        extracted.category === 'bank'
+          ? 'new_bank'
+          : extracted.sector === 'private'
+            ? 'new_private'
+            : 'new_government';
 
-    if (reactivatedStatus === 'published') {
       await supabase.from('job_notifications').insert({
-        circular_id: existingId,
-        notification_type: dupCheck.changeType === 'exam_date_updated' ? 'exam_date' : 'revised_circular',
+        circular_id: newId,
+        notification_type: notifType,
         title: `${extracted.organization_name} — ${extracted.post_title}`,
-        message: dupCheck.changeSummary ?? 'সংশোধিত সার্কুলার প্রকাশিত হয়েছে।',
-        target_url: canonicalUrl,
+        message: `পদসংখ্যা: ${extracted.vacancy_count} · শেষ তারিখ: ${extracted.application_deadline_text}`,
+        target_url: canonicalUrl.startsWith('http') ? canonicalUrl : fileUrl,
       });
     }
 
-    return {
-      outcome: 'revised',
-      circularId: existingId,
-      status: String(reactivatedStatus),
-      confidenceScore: extracted.confidence_score,
-      message: dupCheck.changeSummary ?? 'সংশোধিত বিজ্ঞপ্তি Update History সহ হালনাগাদ হয়েছে।',
-    };
-  }
-
-  // Insert Brand-New Circular
-  const canonicalUrlHash = sha256(canonicalUrl);
-  const fingerprint = buildDedupFingerprint(extracted);
-
-  const { data: inserted, error: insertErr } = await supabase
-    .from('job_circulars')
-    .insert({
-      primary_source_id: input.sourceId ?? null,
-      source_type: 'automatic',
-      sector: extracted.sector,
-      category: extracted.category,
-      organization_name: extracted.organization_name,
-      post_title: extracted.post_title,
-      vacancy_count: extracted.vacancy_count,
-      job_type: extracted.job_type,
-      educational_qualification: extracted.educational_qualification,
-      experience_requirement: extracted.experience_requirement,
-      age_limit: extracted.age_limit,
-      gender_requirement: extracted.gender_requirement,
-      salary_grade: extracted.salary_grade,
-      application_start_date: extracted.application_start_date,
-      application_start_text: extracted.application_start_text,
-      application_deadline: extracted.application_deadline,
-      application_deadline_text: extracted.application_deadline_text,
-      application_fee: extracted.application_fee,
-      application_process: extracted.application_process,
-      organization_address: extracted.organization_address,
-      circular_file_url: fileUrl,
-      circular_file_storage_path: storagePath,
-      circular_file_type: fileType,
-      official_circular_url: canonicalUrl.startsWith('http') ? canonicalUrl : fileUrl,
-      official_application_url: extracted.official_application_url,
-      published_date: extracted.published_date,
-      published_date_text: extracted.published_date_text,
-      circular_number: extracted.circular_number,
-      organization_logo_url: orgLogoUrl,
-      division: extracted.division,
-      district: extracted.district,
-      education_level: extracted.education_level,
-      salary_min: extracted.salary_min,
-      salary_max: extracted.salary_max,
-      exam_date: extracted.exam_date,
-      exam_date_text: extracted.exam_date_text,
-      summary: extracted.summary,
-      dedup_fingerprint: fingerprint,
-      canonical_url_hash: canonicalUrlHash,
-      content_hash: contentHash,
-      confidence_score: extracted.confidence_score,
-      verification_status: status,
-      verification_notes: extracted.verification_notes,
-      is_official_verified: officialDomainVerified,
-      published_at: status === 'published' ? new Date().toISOString() : null,
-      created_by: input.adminUserId ?? null,
-    })
-    .select('id, verification_status')
-    .single();
-
-  if (insertErr || !inserted) {
-    throw new Error(insertErr?.message || 'ডাটাবেসে সার্কুলার সংরক্ষণ ব্যর্থ হয়েছে।');
-  }
-
-  const newId = String(inserted.id);
-
-  await supabase.from('job_circular_sources').upsert(
-    {
-      circular_id: newId,
-      source_id: input.sourceId ?? null,
-      source_name: input.sourceName,
-      reference_url: canonicalUrl,
-      file_url: fileUrl,
-      content_hash: contentHash,
-      is_primary: true,
-    },
-    { onConflict: 'circular_id,reference_url' },
-  );
-
-  await supabase.from('job_circular_extraction_logs').insert({
-    circular_id: newId,
-    source_id: input.sourceId ?? null,
-    source_url: canonicalUrl,
-    extraction_method: extractionMethod,
-    ai_model: 'gemini-helium',
-    pages_processed: pagesProcessed,
-    confidence_score: extracted.confidence_score,
-    verification_status: status,
-    raw_excerpt: (webpageExcerpt || pdfPageTexts[0]?.text || '').slice(0, 600),
-    verification_checks: extracted.verification_notes,
-  });
-
-  if (status === 'published') {
-    const notifType =
-      extracted.category === 'bank'
-        ? 'new_bank'
-        : extracted.sector === 'private'
-          ? 'new_private'
-          : 'new_government';
-
-    await supabase.from('job_notifications').insert({
-      circular_id: newId,
-      notification_type: notifType,
-      title: `${extracted.organization_name} — ${extracted.post_title}`,
-      message: `পদসংখ্যা: ${extracted.vacancy_count} · শেষ তারিখ: ${extracted.application_deadline_text}`,
-      target_url: canonicalUrl.startsWith('http') ? canonicalUrl : fileUrl,
-    });
-  }
-
-  return {
-    outcome: 'created',
-    circularId: newId,
-    status,
-    confidenceScore: extracted.confidence_score,
-    message:
+    createdCount += 1;
+    circularIds.push(newId);
+    lastStatus = status;
+    lastConfidence = extracted.confidence_score;
+    lastResultMessage =
       status === 'published'
         ? 'যাচাইকৃত অফিশিয়াল সার্কুলার স্বয়ংক্রিয়ভাবে Job Center-এ প্রকাশিত হয়েছে।'
         : status === 'expired'
           ? 'সার্কুলারটির মেয়াদ শেষ হওয়ায় Expired তালিকায় সংরক্ষিত হয়েছে।'
-          : 'সার্কুলারটি সংগৃহীত হয়েছে এবং Admin Review Queue-তে রাখা হয়েছে।',
+          : 'সার্কুলারটি সংগৃহীত হয়েছে এবং Admin Review Queue-তে রাখা হয়েছে।';
+  }
+
+  const primaryOutcome: IngestPipelineResult['outcome'] =
+    createdCount > 0 ? 'created' : revisedCount > 0 ? 'revised' : duplicateCount > 0 ? 'duplicate' : 'skipped';
+
+  return {
+    outcome: primaryOutcome,
+    circularId: circularIds[0],
+    circularIds,
+    createdCount,
+    duplicateCount,
+    revisedCount,
+    status: lastStatus,
+    confidenceScore: lastConfidence,
+    message:
+      createdCount > 1
+        ? `একই লিংক থেকে ${createdCount}টি পৃথক বিজ্ঞপ্তি আলাদা রেকর্ড হিসেবে সংরক্ষিত হয়েছে।`
+        : lastResultMessage,
   };
 }

@@ -625,10 +625,10 @@ export function AdminJobCollectionDashboard({
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {[
           { labelBn: 'মোট উৎস', labelEn: 'Total Sources', value: metrics.totalSources, tone: 'text-[#0F172A] dark:text-white' },
-          { labelBn: 'সক্রিয় উৎস', labelEn: 'Active Sources', value: metrics.activeSources, tone: 'text-emerald-700 dark:text-emerald-400' },
+          { labelBn: 'সক্রিয় উৎস', labelEn: 'Active Sources', value: metrics.activeSources, tone: 'text-[#2563EB] dark:text-blue-400' },
           { labelBn: 'আজকের স্ক্যান', labelEn: "Today's Scans", value: metrics.todayScans, tone: 'text-blue-700 dark:text-blue-400' },
           { labelBn: 'আজ নতুন সার্কুলার', labelEn: 'New Today', value: metrics.todayNewCirculars, tone: 'text-indigo-700 dark:text-indigo-400' },
-          { labelBn: 'স্বয়ংক্রিয় প্রকাশিত', labelEn: 'Auto Published', value: metrics.autoPublishedCount, tone: 'text-emerald-700 dark:text-emerald-400' },
+          { labelBn: 'স্বয়ংক্রিয় প্রকাশিত', labelEn: 'Auto Published', value: metrics.autoPublishedCount, tone: 'text-[#2563EB] dark:text-blue-400' },
           { labelBn: 'রিভিউ অপেক্ষমাণ', labelEn: 'Needs Review', value: metrics.needsReviewCount, tone: 'text-amber-700 dark:text-amber-400' },
           { labelBn: 'ডুপ্লিকেট শনাক্ত', labelEn: 'Duplicates', value: metrics.duplicateCount, tone: 'text-violet-700 dark:text-violet-400' },
           { labelBn: 'মেয়াদোত্তীর্ণ', labelEn: 'Expired', value: metrics.expiredCount, tone: 'text-slate-600 dark:text-slate-300' },
@@ -790,7 +790,7 @@ export function AdminJobCollectionDashboard({
               </span>
             </label>
 
-            <Button type="submit" variant="emerald" size="sm" disabled={ingesting}>
+            <Button type="submit" variant="primary" size="sm" disabled={ingesting}>
               {ingesting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
@@ -962,7 +962,7 @@ export function AdminJobCollectionDashboard({
                         </Button>
                         {c.verificationStatus !== 'published' && (
                           <Button
-                            variant="emerald"
+                            variant="primary"
                             size="sm"
                             disabled={busy}
                             onClick={() => void handleApprovePublish(c)}
@@ -1050,7 +1050,7 @@ export function AdminJobCollectionDashboard({
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`h-2.5 w-2.5 rounded-full ${
-                          src.isActive ? 'bg-emerald-500' : 'bg-slate-400'
+                          src.isActive ? 'bg-[#2563EB]' : 'bg-slate-400'
                         }`}
                       />
                       <h4 className="text-[14.5px] font-bold text-[#0F172A] dark:text-[#F8FAFC]">
@@ -1086,7 +1086,7 @@ export function AdminJobCollectionDashboard({
                         <strong
                           className={
                             src.lastStatus === 'success'
-                              ? 'text-emerald-600 dark:text-emerald-400'
+                              ? 'text-[#2563EB] dark:text-blue-400'
                               : src.lastStatus === 'failed' || src.lastStatus === 'blocked'
                                 ? 'text-rose-600 dark:text-rose-400'
                                 : ''
@@ -1121,7 +1121,7 @@ export function AdminJobCollectionDashboard({
                     </select>
 
                     <Button
-                      variant={src.isActive ? 'secondary' : 'emerald'}
+                      variant={src.isActive ? 'secondary' : 'primary'}
                       size="sm"
                       onClick={() => void handleToggleSourceActive(src)}
                     >
@@ -1220,7 +1220,7 @@ export function AdminJobCollectionDashboard({
                         <td className="py-2.5 px-3 tabular-nums">
                           {localizeDigits(log.itemsFound, language)}
                         </td>
-                        <td className="py-2.5 px-3 tabular-nums text-emerald-600 dark:text-emerald-400 font-semibold">
+                        <td className="py-2.5 px-3 tabular-nums text-[#2563EB] dark:text-blue-400 font-semibold">
                           {localizeDigits(log.newCirculars, language)}
                         </td>
                         <td className="py-2.5 px-3 tabular-nums">
@@ -1500,7 +1500,7 @@ export function AdminJobCollectionDashboard({
               {isBn ? 'বাতিল' : 'Cancel'}
             </Button>
             <Button
-              variant="emerald"
+              variant="primary"
               disabled={savingCircularEdit}
               onClick={async () => {
                 if (!editCircular) return;

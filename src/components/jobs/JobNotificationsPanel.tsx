@@ -122,12 +122,12 @@ export function JobNotificationsPanel({
                   <span
                     className={`h-6 w-11 rounded-full p-0.5 transition-colors flex items-center ${
                       active
-                        ? 'bg-[#059669] justify-end'
+                        ? 'bg-[#2563EB] justify-end'
                         : 'bg-slate-300 dark:bg-slate-600 justify-start'
                     }`}
                   >
                     <span className="h-5 w-5 rounded-full bg-white shadow-xs flex items-center justify-center">
-                      {active && <Check className="h-3 w-3 text-[#059669]" />}
+                      {active && <Check className="h-3 w-3 text-[#2563EB]" />}
                     </span>
                   </span>
                 </button>

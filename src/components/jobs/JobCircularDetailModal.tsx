@@ -259,17 +259,17 @@ export function JobCircularDetailModal({
       role="dialog"
       aria-modal="true"
       aria-label={circular.organizationName}
-      className="fixed inset-0 z-50 bg-[#F1EEFA] dark:bg-[#0F0C1D] text-[#1D1733] dark:text-[#F4F1FF] font-hind flex flex-col"
+      className="fixed inset-0 z-50 bg-[#F1EEFA] dark:bg-[#0F0C1D] text-[#1D1733] dark:text-[#F4F1FF] flex flex-col"
     >
       {/* Scrollable Page Content */}
       <div ref={scrollContainerRef} className="flex-1 overflow-y-auto">
-        {/* Green Header (scrolls naturally so mobile sticky surface stays under 15%) */}
-        <header className="bg-[#0B6E4F] text-white">
+        {/* Primary Blue Header (scrolls naturally so mobile sticky surface stays under 15%) */}
+        <header className="bg-[#2563EB] text-white">
           <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-3 pb-5 sm:py-5">
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center gap-2 min-h-[44px] -ml-2 px-2.5 rounded-xl text-[14px] font-semibold text-white/95 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[44px] -ml-2 px-2.5 rounded-xl text-[14px] font-semibold text-white/95 hover:text-white hover:bg-white/10 transition-colors cursor-pointer whitespace-nowrap"
             >
               <ArrowLeft className="h-4 w-4 shrink-0" />
               <span>
@@ -369,13 +369,8 @@ export function JobCircularDetailModal({
               {isBn ? 'পদ ও যোগ্যতা' : 'Post & Qualification'}
             </h2>
 
-            <div className="bg-white dark:bg-[#19142B] rounded-[20px] relative overflow-hidden p-4 sm:p-5 border border-[#E7E2F7] dark:border-[#2C2447] shadow-[0_2px_10px_rgba(29,23,51,0.04)]">
-              <span
-                aria-hidden="true"
-                className="absolute left-0 top-0 bottom-0 w-[6px]"
-                style={{ backgroundColor: accent.hex }}
-              />
-              <div className="pl-2.5 flex items-start justify-between gap-4">
+            <div className="bg-white dark:bg-[#19142B] rounded-[20px] p-4 sm:p-5 border border-[#E7E2F7] dark:border-[#2C2447] shadow-[0_2px_10px_rgba(29,23,51,0.04)]">
+              <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <h3 className="text-[16.5px] sm:text-[18px] font-bold text-[#1D1733] dark:text-[#F4F1FF] leading-snug break-words">
                     {formatNoticeValue(circular.postTitle, language)}
@@ -440,7 +435,7 @@ export function JobCircularDetailModal({
                     href={primaryDomainHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-bold text-right text-[#0B6E4F] dark:text-[#34D399] hover:underline inline-flex items-center gap-1 break-all"
+                    className="font-bold text-right text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1 break-all"
                   >
                     <span>{primaryDomainHost}</span>
                     <ExternalLink className="h-3.5 w-3.5 shrink-0" />
@@ -499,7 +494,7 @@ export function JobCircularDetailModal({
               rel="noopener noreferrer"
               className="w-full min-h-[48px] rounded-[20px] bg-white dark:bg-[#19142B] border border-[#E5DFF6] dark:border-[#2C2447] px-5 py-3.5 text-[15px] font-bold text-[#1D1733] dark:text-[#F4F1FF] flex items-center justify-center gap-2 shadow-[0_2px_10px_rgba(29,23,51,0.04)] hover:bg-[#FAF8FE] dark:hover:bg-[#221B3A] transition-colors"
             >
-              <FileText className="h-4 w-4 text-[#0B6E4F] dark:text-[#34D399]" />
+              <FileText className="h-4 w-4 text-[#2563EB] dark:text-[#60A5FA]" />
               <span>
                 {circular.circularFileType === 'pdf'
                   ? isBn
@@ -524,7 +519,7 @@ export function JobCircularDetailModal({
               {sources.length > 0 && (
                 <div className="bg-white dark:bg-[#19142B] rounded-[20px] border border-[#E7E2F7] dark:border-[#2C2447] p-4 space-y-2">
                   <div className="text-[13.5px] font-bold flex items-center gap-1.5 text-[#1D1733] dark:text-[#F4F1FF]">
-                    <Link2 className="h-4 w-4 text-[#0B6E4F] dark:text-[#34D399]" />
+                    <Link2 className="h-4 w-4 text-[#2563EB] dark:text-[#60A5FA]" />
                     <span>{isBn ? 'সংযুক্ত উৎসসমূহ' : 'Linked Sources'}</span>
                   </div>
                   <ul className="space-y-1.5">
@@ -541,7 +536,7 @@ export function JobCircularDetailModal({
                             href={src.referenceUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-[#0B6E4F] dark:text-[#34D399] font-semibold hover:underline shrink-0"
+                            className="text-[#2563EB] dark:text-[#60A5FA] font-semibold hover:underline shrink-0 whitespace-nowrap"
                           >
                             {isBn ? 'লিংক' : 'Open'}
                           </a>
@@ -584,9 +579,9 @@ export function JobCircularDetailModal({
             type="button"
             disabled={savingToTracker || isSaved}
             onClick={() => onSaveToTracker(circular)}
-            className={`min-h-[48px] px-4 sm:px-5 rounded-[16px] text-[14.5px] font-bold shrink-0 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-default ${
+            className={`min-h-[48px] px-4 sm:px-5 rounded-[16px] text-[14px] sm:text-[14.5px] font-bold shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-default ${
               isSaved
-                ? 'bg-[#E3F5EE] text-[#0B6E4F] dark:bg-[#0B6E4F]/25 dark:text-[#34D399]'
+                ? 'bg-[#EFF6FF] text-[#2563EB] dark:bg-[#2563EB]/25 dark:text-[#60A5FA]'
                 : 'bg-[#F1EEFA] hover:bg-[#E4DDF8] text-[#1D1733] dark:bg-[#251E3E] dark:hover:bg-[#312852] dark:text-[#F4F1FF]'
             }`}
           >
@@ -613,16 +608,16 @@ export function JobCircularDetailModal({
               href={safeApplyUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1 min-h-[48px] px-5 rounded-[16px] bg-[#1D1733] hover:bg-[#2B224B] dark:bg-[#0B6E4F] dark:hover:bg-[#09593F] text-white text-[15px] font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-colors"
+              className="flex-1 min-h-[48px] px-4 sm:px-5 rounded-[16px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14.5px] sm:text-[15px] font-bold whitespace-nowrap inline-flex items-center justify-center gap-2 shadow-sm transition-colors"
             >
-              <span>{isBn ? 'অনলাইনে আবেদন করুন' : 'Apply Online'}</span>
+              <span>{isBn ? 'আবেদন করুন' : 'Apply Now'}</span>
               <ExternalLink className="h-4 w-4 shrink-0" />
             </a>
           ) : (
             <button
               type="button"
               onClick={scrollToRules}
-              className="flex-1 min-h-[48px] px-5 rounded-[16px] bg-[#1D1733] hover:bg-[#2B224B] dark:bg-[#0B6E4F] dark:hover:bg-[#09593F] text-white text-[15px] font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+              className="flex-1 min-h-[48px] px-4 sm:px-5 rounded-[16px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14.5px] sm:text-[15px] font-bold whitespace-nowrap inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
             >
               <span>{isBn ? 'আবেদনের নিয়ম' : 'Application Rules'}</span>
             </button>

@@ -95,6 +95,7 @@ export interface ExtractedCircularData {
   exam_date: string | null;
   exam_date_text: string;
   is_revision: boolean;
+  department_or_unit?: string;
   summary: string;
   confidence_score: number;
   verification_notes: VerificationNotes;

@@ -197,12 +197,12 @@ export function formatCircularCountdown(
   if (language === 'bn') {
     if (days < 0) return 'মেয়াদোত্তীর্ণ';
     if (days === 0) return 'আজ শেষ';
-    if (days === 1) return 'কাল শেষ';
+    if (days === 1) return '১ দিন বাকি';
     return `${localizeDigits(days, 'bn')} দিন বাকি`;
   }
   if (days < 0) return 'Expired';
   if (days === 0) return 'Ends today';
-  if (days === 1) return 'Ends tomorrow';
+  if (days === 1) return '1 day left';
   return `${days} days left`;
 }
 

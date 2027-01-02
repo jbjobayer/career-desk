@@ -36,7 +36,7 @@ export function getCircularCategoryBadgeClass(category: CircularCategory): strin
     case 'government':
       return 'bg-blue-50 text-blue-700 border-blue-200/80 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30';
     case 'bank':
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30';
+      return 'bg-blue-50 text-blue-700 border-blue-200/80 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30';
     case 'private':
       return 'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30';
     case 'teacher':
@@ -44,7 +44,7 @@ export function getCircularCategoryBadgeClass(category: CircularCategory): strin
     case 'university':
       return 'bg-indigo-50 text-indigo-700 border-indigo-200/80 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30';
     case 'ngo':
-      return 'bg-teal-50 text-teal-700 border-teal-200/80 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-500/30';
+      return 'bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30';
     case 'defense':
       return 'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30';
     default:
@@ -69,7 +69,7 @@ export function getVerificationStatusLabel(
 export function getVerificationStatusClass(status: CircularVerificationStatus): string {
   switch (status) {
     case 'published':
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30';
+      return 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30';
     case 'verified':
       return 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30';
     case 'needs_review':
@@ -157,7 +157,7 @@ export function getCircularUrgencyAccent(
       softTextClass: 'text-[#64748B] dark:text-[#94A3B8]',
     };
   }
-  if (daysRemaining !== null && daysRemaining <= 2) {
+  if (daysRemaining !== null && daysRemaining <= 3) {
     return {
       hex: '#D9234B',
       softTextClass: 'text-[#D9234B] dark:text-[#FB7185]',
@@ -169,15 +169,9 @@ export function getCircularUrgencyAccent(
       softTextClass: 'text-[#D96B08] dark:text-[#FB923C]',
     };
   }
-  if (daysRemaining !== null && daysRemaining <= 16) {
-    return {
-      hex: '#5B46DF',
-      softTextClass: 'text-[#5B46DF] dark:text-[#A78BFA]',
-    };
-  }
   return {
-    hex: '#0B6E4F',
-    softTextClass: 'text-[#0B6E4F] dark:text-[#34D399]',
+    hex: '#2563EB',
+    softTextClass: 'text-[#2563EB] dark:text-[#60A5FA]',
   };
 }
 

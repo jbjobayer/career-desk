@@ -47,7 +47,7 @@ export function MobileNav() {
               className={`h-[21px] w-[21px] shrink-0 transition-colors ${
                 active
                   ? activeModule === 'jobs'
-                    ? 'text-[#0B6E4F] dark:text-[#34D399]'
+                    ? 'text-[#2563EB] dark:text-[#60A5FA]'
                     : 'text-[#059669] dark:text-[#34D399]'
                   : 'text-[#64748B] dark:text-[#94A3B8]'
               }`}
@@ -57,7 +57,7 @@ export function MobileNav() {
               className={`text-[11px] sm:text-xs leading-[1.3] text-center whitespace-nowrap truncate max-w-full ${
                 active
                   ? activeModule === 'jobs'
-                    ? 'text-[#0B6E4F] dark:text-[#34D399] font-bold'
+                    ? 'text-[#2563EB] dark:text-[#60A5FA] font-bold'
                     : 'text-[#059669] dark:text-[#34D399] font-bold'
                   : 'text-[#64748B] dark:text-[#CBD5E1] font-medium'
               }`}
@@ -69,7 +69,7 @@ export function MobileNav() {
                 aria-hidden="true"
                 className={`absolute bottom-1 left-1/2 -translate-x-1/2 h-[3px] w-11 rounded-full ${
                   activeModule === 'jobs'
-                    ? 'bg-[#0B6E4F] dark:bg-[#34D399]'
+                    ? 'bg-[#2563EB] dark:bg-[#60A5FA]'
                     : 'bg-[#059669] dark:bg-[#34D399]'
                 }`}
               />
