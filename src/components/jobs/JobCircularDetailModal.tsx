@@ -428,21 +428,21 @@ export function JobCircularDetailModal({
 
               <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-4 text-[14px] sm:text-[15px]">
                 <span className="text-[#5C5470] dark:text-[#B9B2D3] font-medium shrink-0">
-                  {isBn ? 'লিংক' : 'Link'}
+                  {isBn ? 'সরাসরি আবেদন' : 'Direct Application'}
                 </span>
-                {primaryDomainHref ? (
+                {safeApplyUrl ? (
                   <a
-                    href={primaryDomainHref}
+                    href={safeApplyUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-bold text-right text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1 break-all"
                   >
-                    <span>{primaryDomainHost}</span>
+                    <span>{isBn ? 'আবেদন লিংক খুলুন' : 'Open Application'}</span>
                     <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                   </a>
                 ) : (
                   <span className="font-semibold text-right text-[#6E6687] dark:text-[#9D95B8]">
-                    {missingNoticeText}
+                    {isBn ? 'আবেদনের লিংক উল্লেখ নেই' : 'Application link not available'}
                   </span>
                 )}
               </div>
@@ -531,16 +531,9 @@ export function JobCircularDetailModal({
                         <span className="truncate font-medium">
                           {src.sourceName} {src.isPrimary ? (isBn ? '(মূল)' : '(Primary)') : ''}
                         </span>
-                        {isSafeHttpUrl(src.referenceUrl) && (
-                          <a
-                            href={src.referenceUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[#2563EB] dark:text-[#60A5FA] font-semibold hover:underline shrink-0 whitespace-nowrap"
-                          >
-                            {isBn ? 'লিংক' : 'Open'}
-                          </a>
-                        )}
+                        <span className="text-[#94A3B8] shrink-0">
+                          {isBn ? 'তথ্যসূত্র' : 'Reference'}
+                        </span>
                       </li>
                     ))}
                   </ul>
