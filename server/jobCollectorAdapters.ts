@@ -115,11 +115,50 @@ function scoreCandidateRelevance(url: string, title: string, hints: string[]): n
   return score;
 }
 
+function resolveAllowedDomains(source: JobSourceRow): string[] {
+  const out = new Set<string>();
+  const rawDomains = source.config?.official_domains;
+  if (Array.isArray(rawDomains)) {
+    for (const d of rawDomains) {
+      if (typeof d !== 'string') continue;
+      const clean = d.trim().toLowerCase().replace(/^\*\./, '');
+      if (clean && !clean.includes('/')) {
+        out.add(clean);
+      }
+    }
+  }
+  if (out.size === 0) {
+    for (const u of [source.base_url, source.feed_url]) {
+      if (!u) continue;
+      try {
+        const host = new URL(u).hostname.toLowerCase().replace(/^www\./, '');
+        if (host) out.add(host);
+      } catch {
+        // ignore
+      }
+    }
+  }
+  return Array.from(out);
+}
+
+function isUrlWithinAllowedDomains(rawUrl: string, allowedDomains: string[]): boolean {
+  if (allowedDomains.length === 0) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    return allowedDomains.some((domain) => host === domain || host.endsWith(`.${domain}`));
+  } catch {
+    return false;
+  }
+}
+
 export function discoverCandidatesFromPayload(
   source: JobSourceRow,
   bodyText: string,
   fetchedUrl: string,
 ): DiscoveredCandidate[] {
+  const allowedDomains = resolveAllowedDomains(source);
   const hints = Array.isArray(source.config?.link_hints)
     ? (source.config.link_hints as unknown[]).map((x) => String(x))
     : [];
@@ -150,6 +189,7 @@ export function discoverCandidatesFromPayload(
         } catch {
           continue;
         }
+        if (!isUrlWithinAllowedDomains(abs, allowedDomains)) continue;
         out.push({
           url: abs,
           titleHint: String(item.title ?? item.post_title ?? item.name ?? '').trim(),
@@ -183,6 +223,7 @@ export function discoverCandidatesFromPayload(
       } catch {
         continue;
       }
+      if (!isUrlWithinAllowedDomains(abs, allowedDomains)) continue;
       if (seen.has(abs)) continue;
       seen.add(abs);
       out.push({
@@ -202,6 +243,7 @@ export function discoverCandidatesFromPayload(
     for (const m of bodyText.matchAll(/<url>[\s\S]*?<loc>([^<]+)<\/loc>[\s\S]*?(?:<lastmod>([^<]+)<\/lastmod>)?[\s\S]*?<\/url>/gi)) {
       const rawUrl = (m[1] ?? '').trim();
       if (!rawUrl || seen.has(rawUrl)) continue;
+      if (!isUrlWithinAllowedDomains(rawUrl, allowedDomains)) continue;
       seen.add(rawUrl);
       const score = scoreCandidateRelevance(rawUrl, '', hints);
       if (score >= 4) {
@@ -241,6 +283,7 @@ export function discoverCandidatesFromPayload(
     } catch {
       continue;
     }
+    if (!isUrlWithinAllowedDomains(abs, allowedDomains)) continue;
     if (seen.has(abs)) continue;
     seen.add(abs);
 

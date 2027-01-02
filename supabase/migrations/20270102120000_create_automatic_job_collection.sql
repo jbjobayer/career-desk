@@ -446,14 +446,21 @@ AS $$
 DECLARE
   affected_count integer := 0;
 BEGIN
-  WITH expired_rows AS (
-    UPDATE public.job_circulars
-    SET verification_status = 'expired',
-        expiry_checked_at = timezone('utc', now())
+  WITH to_expire AS (
+    SELECT id, verification_status, application_deadline
+    FROM public.job_circulars
     WHERE verification_status IN ('published', 'verified')
       AND application_deadline IS NOT NULL
       AND application_deadline < (timezone('Asia/Dhaka', now()))::date
-    RETURNING id, application_deadline
+    FOR UPDATE
+  ),
+  expired_rows AS (
+    UPDATE public.job_circulars c
+    SET verification_status = 'expired',
+        expiry_checked_at = timezone('utc', now())
+    FROM to_expire t
+    WHERE c.id = t.id
+    RETURNING t.id, t.verification_status AS prev_status, t.application_deadline
   )
   INSERT INTO public.job_circular_update_history (
     circular_id,
@@ -466,7 +473,7 @@ BEGIN
     id,
     'status_changed',
     'আবেদনের শেষ তারিখ অতিক্রান্ত হওয়ায় স্বয়ংক্রিয়ভাবে মেয়াদোত্তীর্ণ চিহ্নিত করা হয়েছে।',
-    jsonb_build_object('verification_status', 'published', 'application_deadline', application_deadline),
+    jsonb_build_object('verification_status', prev_status, 'application_deadline', application_deadline),
     jsonb_build_object('verification_status', 'expired', 'application_deadline', application_deadline)
   FROM expired_rows;
 
@@ -814,7 +821,7 @@ $$;
 --     url := 'https://<YOUR_PROJECT_REF>.supabase.co/functions/v1/job-collector-cron',
 --     headers := jsonb_build_object(
 --       'Content-Type', 'application/json',
---       'Authorization', 'Bearer <YOUR_SUPABASE_SERVICE_ROLE_OR_CRON_SECRET>'
+--       'x-cron-secret', '<YOUR_JOB_COLLECTOR_CRON_SECRET>'
 --     ),
 --     body := '{"mode":"due_sources"}'::jsonb
 --   );

@@ -1,5 +1,11 @@
+# Career Desk — Supabase Edge Functions Configuration
+# Place at: supabase/config.toml
+
 [functions.job-circular-processor]
+# Auth is strictly verified inside the function (either Admin User JWT verified via auth.getUser + job_admins/exam_admins OR x-cron-secret matching JOB_COLLECTOR_CRON_SECRET).
+# Keeping verify_jwt = false avoids gateway rejections on CORS preflight or modern sb_secret / ES256 tokens.
 verify_jwt = false
 
 [functions.job-collector-cron]
+# Server-to-server scheduled function; strictly validates JOB_COLLECTOR_CRON_SECRET via constant-time check inside index.ts.
 verify_jwt = false

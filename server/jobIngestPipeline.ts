@@ -47,24 +47,83 @@ export interface IngestPipelineResult {
   message: string;
 }
 
+function detectVerifiedMagicBytes(buf: Buffer): {
+  mime: 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp';
+  ext: 'pdf' | 'png' | 'jpg' | 'webp';
+  fileType: 'pdf' | 'image';
+} | null {
+  if (buf.byteLength < 4) return null;
+
+  let offset = 0;
+  if (buf.byteLength >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
+    offset = 3;
+  }
+  while (
+    offset < Math.min(buf.byteLength, 16) &&
+    (buf[offset] === 0x20 || buf[offset] === 0x09 || buf[offset] === 0x0a || buf[offset] === 0x0d)
+  ) {
+    offset += 1;
+  }
+  if (
+    buf.byteLength >= offset + 5 &&
+    buf[offset] === 0x25 &&
+    buf[offset + 1] === 0x50 &&
+    buf[offset + 2] === 0x44 &&
+    buf[offset + 3] === 0x46 &&
+    buf[offset + 4] === 0x2d
+  ) {
+    return { mime: 'application/pdf', ext: 'pdf', fileType: 'pdf' };
+  }
+
+  if (
+    buf.byteLength >= 8 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return { mime: 'image/png', ext: 'png', fileType: 'image' };
+  }
+
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return { mime: 'image/jpeg', ext: 'jpg', fileType: 'image' };
+  }
+
+  if (
+    buf.byteLength >= 12 &&
+    buf[0] === 0x52 &&
+    buf[1] === 0x49 &&
+    buf[2] === 0x46 &&
+    buf[3] === 0x46 &&
+    buf[8] === 0x57 &&
+    buf[9] === 0x45 &&
+    buf[10] === 0x42 &&
+    buf[11] === 0x50
+  ) {
+    return { mime: 'image/webp', ext: 'webp', fileType: 'image' };
+  }
+
+  return null;
+}
+
 async function archiveFileToStorage(
   supabase: SupabaseClient,
   buffer: Buffer,
-  mimeType: string,
   hashPrefix: string,
 ): Promise<{ storagePath: string; publicUrl: string }> {
-  const ext =
-    mimeType === 'application/pdf'
-      ? 'pdf'
-      : mimeType === 'image/png'
-        ? 'png'
-        : mimeType === 'image/webp'
-          ? 'webp'
-          : 'jpg';
-  const objectPath = `official/${Date.now()}-${hashPrefix.slice(0, 12)}.${ext}`;
+  const verified = detectVerifiedMagicBytes(buffer);
+  if (!verified) {
+    return { storagePath: '', publicUrl: '' };
+  }
+
+  const objectPath = `official/${Date.now()}-${hashPrefix.slice(0, 12)}.${verified.ext}`;
   const { error } = await supabase.storage
     .from('job-circulars')
-    .upload(objectPath, buffer, { contentType: mimeType, upsert: false });
+    .upload(objectPath, buffer, { contentType: verified.mime, upsert: false });
 
   if (error) {
     return { storagePath: '', publicUrl: '' };
@@ -101,16 +160,12 @@ export async function extractCircularWithAiPayloadFromInput(
     if (fileBuffer.byteLength === 0 || fileBuffer.byteLength > 15 * 1024 * 1024) {
       throw new Error('আপলোডকৃত ফাইলটি খালি বা ১৫ মেগাবাইটের বেশি।');
     }
-    const mime = (input.uploadedFileMimeType ?? '').toLowerCase();
-    if (mime.includes('pdf')) {
-      fileMimeType = 'application/pdf';
-      fileType = 'pdf';
-    } else if (mime === 'image/png' || mime === 'image/webp' || mime === 'image/jpeg') {
-      fileMimeType = mime;
-      fileType = 'image';
-    } else {
-      throw new Error('শুধুমাত্র PDF, JPG, PNG বা WEBP ফাইল সাপোর্ট করা হয়।');
+    const verified = detectVerifiedMagicBytes(fileBuffer);
+    if (!verified) {
+      throw new Error('ফাইলের প্রকৃত সিগনেচার (Magic Bytes) PDF, PNG, JPEG বা WEBP হিসেবে যাচাই করা যায়নি।');
     }
+    fileMimeType = verified.mime;
+    fileType = verified.fileType;
 
     contentHash = sha256(fileBuffer.toString('base64').slice(0, 12000));
     if (!effectiveUrl) {
@@ -159,19 +214,12 @@ export async function extractCircularWithAiPayloadFromInput(
           if (!attRobots.allowed) continue;
           const attRes = await politeFetch(att.url, { timeoutMs: 14000, retries: 0 });
           if (!attRes.ok) continue;
-          if (att.fileType === 'pdf' && attRes.buffer.byteLength > 200) {
+          const verifiedAtt = detectVerifiedMagicBytes(attRes.buffer);
+          if (!verifiedAtt) continue;
+          if (att.fileType === verifiedAtt.fileType && attRes.buffer.byteLength > 200) {
             fileBuffer = attRes.buffer;
-            fileMimeType = 'application/pdf';
-            fileType = 'pdf';
-            fileUrl = att.url;
-            break;
-          }
-          if (att.fileType === 'image' && attRes.buffer.byteLength > 500) {
-            fileBuffer = attRes.buffer;
-            fileMimeType = attRes.contentType.startsWith('image/')
-              ? attRes.contentType.split(';')[0]
-              : 'image/jpeg';
-            fileType = 'image';
+            fileMimeType = verifiedAtt.mime;
+            fileType = verifiedAtt.fileType;
             fileUrl = att.url;
             break;
           }
@@ -183,13 +231,13 @@ export async function extractCircularWithAiPayloadFromInput(
       if (!res.ok) {
         throw new Error(`HTTP ${res.status} ফাইল ডাউনলোডে ত্রুটি।`);
       }
+      const verifiedDirect = detectVerifiedMagicBytes(res.buffer);
+      if (!verifiedDirect) {
+        throw new Error('ফাইলের প্রকৃত সিগনেচার (Magic Bytes) PDF, PNG, JPEG বা WEBP হিসেবে যাচাই করা যায়নি।');
+      }
       fileBuffer = res.buffer;
-      fileType = isPdf ? 'pdf' : 'image';
-      fileMimeType = isPdf
-        ? 'application/pdf'
-        : res.contentType.startsWith('image/')
-          ? res.contentType.split(';')[0]
-          : 'image/jpeg';
+      fileType = verifiedDirect.fileType;
+      fileMimeType = verifiedDirect.mime;
       fileUrl = effectiveUrl;
       contentHash = sha256(fileBuffer.toString('base64').slice(0, 12000));
     }
@@ -206,7 +254,7 @@ export async function extractCircularWithAiPayloadFromInput(
     pdfChunksBase64 = pdfData.pdfChunksBase64;
     extractionMethod = pdfData.isLikelyScanned ? 'pdf_ocr_ai' : 'pdf_text_ai';
 
-    const archived = await archiveFileToStorage(supabase, fileBuffer, 'application/pdf', contentHash);
+    const archived = await archiveFileToStorage(supabase, fileBuffer, contentHash);
     storagePath = archived.storagePath;
     if (!fileUrl && archived.publicUrl) {
       fileUrl = archived.publicUrl;
@@ -214,7 +262,7 @@ export async function extractCircularWithAiPayloadFromInput(
   } else if (fileBuffer && fileType === 'image') {
     imageBase64 = fileBuffer.toString('base64');
     extractionMethod = 'image_ocr_ai';
-    const archived = await archiveFileToStorage(supabase, fileBuffer, fileMimeType, contentHash);
+    const archived = await archiveFileToStorage(supabase, fileBuffer, contentHash);
     storagePath = archived.storagePath;
     if (!fileUrl && archived.publicUrl) {
       fileUrl = archived.publicUrl;
@@ -295,6 +343,25 @@ export async function extractCircularWithAiPayloadFromInput(
     const existing = dupCheck.existingCircular;
     const existingId = String(existing.id);
 
+    const nextDeadline = (extracted.application_deadline ?? existing.application_deadline) as string | null;
+    const nextDeadlineText =
+      extracted.application_deadline_text !== 'উল্লেখ নেই'
+        ? extracted.application_deadline_text
+        : existing.application_deadline_text;
+    const nextVacancy =
+      extracted.vacancy_count !== 'উল্লেখ নেই'
+        ? extracted.vacancy_count
+        : existing.vacancy_count;
+    const nextExam = extracted.exam_date ?? existing.exam_date;
+    const todayDhaka = new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);
+    const nextDeadlineExpired = Boolean(nextDeadline && nextDeadline < todayDhaka);
+
+    const reactivatedStatus = nextDeadlineExpired
+      ? 'expired'
+      : status === 'published'
+        ? 'published'
+        : 'needs_review';
+
     await supabase.from('job_circular_update_history').insert({
       circular_id: existingId,
       change_type: dupCheck.changeType ?? 'revised_circular',
@@ -307,37 +374,23 @@ export async function extractCircularWithAiPayloadFromInput(
         verification_status: existing.verification_status,
       },
       new_snapshot: {
-        application_deadline: extracted.application_deadline,
-        application_deadline_text: extracted.application_deadline_text,
-        exam_date: extracted.exam_date,
-        vacancy_count: extracted.vacancy_count,
-        verification_status: status,
+        application_deadline: nextDeadline,
+        application_deadline_text: nextDeadlineText,
+        exam_date: nextExam,
+        vacancy_count: nextVacancy,
+        verification_status: reactivatedStatus,
       },
       source_url: canonicalUrl,
     });
-
-    const nextDeadline = extracted.application_deadline ?? existing.application_deadline;
-    const reactivatedStatus =
-      existing.verification_status === 'expired' && status === 'published'
-        ? 'published'
-        : existing.verification_status === 'published' && status !== 'expired'
-          ? 'published'
-          : status;
 
     await supabase
       .from('job_circulars')
       .update({
         application_deadline: nextDeadline,
-        application_deadline_text:
-          extracted.application_deadline_text !== 'উল্লেখ নেই'
-            ? extracted.application_deadline_text
-            : existing.application_deadline_text,
-        exam_date: extracted.exam_date ?? existing.exam_date,
+        application_deadline_text: nextDeadlineText,
+        exam_date: nextExam,
         exam_date_text: extracted.exam_date_text || existing.exam_date_text,
-        vacancy_count:
-          extracted.vacancy_count !== 'উল্লেখ নেই'
-            ? extracted.vacancy_count
-            : existing.vacancy_count,
+        vacancy_count: nextVacancy,
         circular_file_url: fileUrl || existing.circular_file_url,
         circular_file_storage_path: storagePath || existing.circular_file_storage_path,
         is_revised: true,
@@ -345,6 +398,10 @@ export async function extractCircularWithAiPayloadFromInput(
         verification_status: reactivatedStatus,
         confidence_score: extracted.confidence_score,
         verification_notes: extracted.verification_notes,
+        expiry_checked_at: new Date().toISOString(),
+        ...(reactivatedStatus === 'published' && !existing.published_at
+          ? { published_at: new Date().toISOString() }
+          : {}),
       })
       .eq('id', existingId);
 

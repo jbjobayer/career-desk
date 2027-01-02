@@ -55,8 +55,9 @@ export async function detectDuplicateOrRevision(
   const { data: urlMatch } = await supabase
     .from('job_circulars')
     .select('*')
-    .or(`canonical_url_hash.eq.${canonicalUrlHash},official_circular_url.eq.${circularUrl}`)
+    .eq('canonical_url_hash', canonicalUrlHash)
     .is('duplicate_of_id', null)
+    .neq('verification_status', 'rejected')
     .limit(1)
     .maybeSingle();
 
@@ -130,15 +131,38 @@ export async function detectDuplicateOrRevision(
       return evaluateRevisionVsDuplicate(row, extracted, contentHash);
     }
 
-    // High similarity on organization + post title + matching deadline or published date
+    // High similarity on organization + post title + matching dates OR changed deadline/exam revision
+    const rowExam = String(row.exam_date ?? '');
     const sameDeadline =
       Boolean(extracted.application_deadline) &&
       rowDeadline === extracted.application_deadline;
     const samePublished =
       Boolean(extracted.published_date) &&
       rowPublished === extracted.published_date;
+    const deadlineDiffDays =
+      extracted.application_deadline && rowDeadline
+        ? Math.abs(
+            Math.round(
+              (Date.parse(`${extracted.application_deadline}T00:00:00Z`) -
+                Date.parse(`${rowDeadline}T00:00:00Z`)) /
+                86_400_000,
+            ),
+          )
+        : Number.POSITIVE_INFINITY;
+    const changedDeadlineClose =
+      Boolean(extracted.application_deadline && rowDeadline) &&
+      extracted.application_deadline !== rowDeadline &&
+      deadlineDiffDays <= 120;
+    const examAddedOrChanged = Boolean(extracted.exam_date && extracted.exam_date !== rowExam);
 
-    if (orgSim >= 0.72 && postSim >= 0.7 && (sameDeadline || samePublished || extracted.is_revision)) {
+    if (
+      orgSim >= 0.72 &&
+      postSim >= 0.7 &&
+      (sameDeadline ||
+        samePublished ||
+        extracted.is_revision ||
+        (orgSim >= 0.8 && postSim >= 0.78 && (changedDeadlineClose || examAddedOrChanged)))
+    ) {
       return evaluateRevisionVsDuplicate(row, extracted, contentHash);
     }
   }
