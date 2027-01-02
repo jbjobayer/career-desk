@@ -141,3 +141,110 @@ export function mapCircularCategoryToTrackerCategory(category: CircularCategory)
       return 'other';
   }
 }
+
+export interface CircularUrgencyAccent {
+  hex: string;
+  softTextClass: string;
+}
+
+export function getCircularUrgencyAccent(
+  daysRemaining: number | null,
+  isExpired: boolean,
+): CircularUrgencyAccent {
+  if (isExpired || (daysRemaining !== null && daysRemaining < 0)) {
+    return {
+      hex: '#64748B',
+      softTextClass: 'text-[#64748B] dark:text-[#94A3B8]',
+    };
+  }
+  if (daysRemaining !== null && daysRemaining <= 2) {
+    return {
+      hex: '#D9234B',
+      softTextClass: 'text-[#D9234B] dark:text-[#FB7185]',
+    };
+  }
+  if (daysRemaining !== null && daysRemaining <= 10) {
+    return {
+      hex: '#D96B08',
+      softTextClass: 'text-[#D96B08] dark:text-[#FB923C]',
+    };
+  }
+  if (daysRemaining !== null && daysRemaining <= 16) {
+    return {
+      hex: '#5B46DF',
+      softTextClass: 'text-[#5B46DF] dark:text-[#A78BFA]',
+    };
+  }
+  return {
+    hex: '#0B6E4F',
+    softTextClass: 'text-[#0B6E4F] dark:text-[#34D399]',
+  };
+}
+
+export function isOnlineApplicationCircular(
+  officialApplicationUrl: string | null | undefined,
+  applicationProcess: string | null | undefined,
+): boolean {
+  const safeUrl = isSafeHttpUrl(officialApplicationUrl);
+  const proc = (applicationProcess ?? '').toLowerCase();
+  const hasExplicitOnlineKeyword =
+    proc.includes('অনলাইন') ||
+    proc.includes('online') ||
+    proc.includes('teletalk') ||
+    proc.includes('টেলিটক');
+  const hasOfflineOnlyKeyword =
+    (proc.includes('ডাকযোগে') ||
+      proc.includes('সরাসরি') ||
+      proc.includes('সশরীরে') ||
+      proc.includes('কুরিয়ার') ||
+      proc.includes('হাতে হাতে') ||
+      proc.includes('offline') ||
+      proc.includes('postal') ||
+      proc.includes('in-person') ||
+      proc.includes('walk-in')) &&
+    !hasExplicitOnlineKeyword;
+
+  if (hasOfflineOnlyKeyword) return false;
+  return safeUrl;
+}
+
+export function getShortApplicationMode(
+  officialApplicationUrl: string | null | undefined,
+  applicationProcess: string | null | undefined,
+  language: Language,
+): string {
+  const proc = (applicationProcess ?? '').trim();
+  const lower = proc.toLowerCase();
+  if (
+    lower.includes('অনলাইন') ||
+    lower.includes('online') ||
+    lower.includes('teletalk') ||
+    lower.includes('টেলিটক')
+  ) {
+    return language === 'bn' ? 'অনলাইন' : 'Online';
+  }
+  if (lower.includes('ডাকযোগে') || lower.includes('postal') || lower.includes('কুরিয়ার')) {
+    return language === 'bn' ? 'ডাকযোগে' : 'Postal';
+  }
+  if (lower.includes('সরাসরি') || lower.includes('সশরীরে') || lower.includes('walk-in')) {
+    return language === 'bn' ? 'সরাসরি' : 'Direct';
+  }
+  if (proc && proc !== 'উল্লেখ নেই' && proc !== '—') {
+    return proc.length > 26 ? `${proc.slice(0, 24)}…` : proc;
+  }
+  if (isSafeHttpUrl(officialApplicationUrl)) {
+    return language === 'bn' ? 'অনলাইন' : 'Online';
+  }
+  return language === 'bn' ? 'মূল বিজ্ঞপ্তিতে দেখুন' : 'See notice';
+}
+
+export function getSafeDomainHost(rawUrl: string | null | undefined, language: Language): string {
+  if (!isSafeHttpUrl(rawUrl)) {
+    return language === 'bn' ? 'মূল বিজ্ঞপ্তিতে দেখুন' : 'See official notice';
+  }
+  try {
+    return new URL((rawUrl ?? '').trim()).hostname.replace(/^www\./, '');
+  } catch {
+    return language === 'bn' ? 'মূল বিজ্ঞপ্তিতে দেখুন' : 'See official notice';
+  }
+}

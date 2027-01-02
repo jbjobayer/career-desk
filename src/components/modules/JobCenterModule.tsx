@@ -2,22 +2,19 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Bell,
-  BookmarkPlus,
   Briefcase,
-  Building2,
   Calendar,
   ExternalLink,
-  Eye,
   Filter,
   Loader2,
-  MapPin,
   Pencil,
   Plus,
   RefreshCw,
+  Search,
   ShieldCheck,
   Sparkles,
   Trash2,
-  Users,
+  X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
@@ -40,9 +37,13 @@ import type {
   JobStage,
 } from '../../types/career';
 import {
+  extractVacancyNumber,
+  formatCircularCountdown,
   formatDateBD,
   formatDeadlineCountdown,
+  formatNoticeValue,
   getDaysRemaining,
+  getDeadlineBlockParts,
   getTodayIsoDate,
   localizeDigits,
 } from '../../utils/formatters';
@@ -51,17 +52,16 @@ import {
   BD_DIVISIONS,
   CIRCULAR_CATEGORY_LIST,
   EDUCATION_FILTER_OPTIONS,
-  getCircularCategoryBadgeClass,
   getCircularCategoryLabel,
-  getOrgMonogram,
-  getVerificationStatusClass,
-  getVerificationStatusLabel,
-  isCircularNew,
+  getCircularUrgencyAccent,
+  getShortApplicationMode,
+  isOnlineApplicationCircular,
   isSafeHttpUrl,
   mapCircularCategoryToTrackerCategory,
 } from '../jobs/circularConstants';
 import { JobCircularDetailModal } from '../jobs/JobCircularDetailModal';
 import { JobNotificationsPanel } from '../jobs/JobNotificationsPanel';
+import { BRAND_TAGLINE } from '../ui/BrandLogo';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -69,7 +69,6 @@ import { EmptyState } from '../ui/EmptyState';
 import { Field, Input, Select, Textarea } from '../ui/Input';
 import { Modal } from '../ui/Modal';
 import { SearchInput } from '../ui/SearchInput';
-import { SectionHeader } from '../ui/SectionHeader';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { CardSkeleton } from '../ui/Skeleton';
 import { StateNotice } from '../ui/StateNotice';
@@ -96,6 +95,7 @@ const CATEGORIES: JobCategory[] = [
 
 type SortOption = 'deadline_asc' | 'deadline_desc' | 'newest';
 type JobCenterMainTab = 'circulars' | 'tracker' | 'admin';
+type CircularCategoryTab = 'all' | 'government' | 'bank' | 'education' | 'defense';
 
 function stageBadgeClass(stage: JobStage): string {
   switch (stage) {
@@ -204,7 +204,8 @@ export function JobCenterModule() {
   const [circularsMissingSchema, setCircularsMissingSchema] = useState(false);
 
   const [circularStatusTab, setCircularStatusTab] = useState<'published' | 'expired'>('published');
-  const [circCategory, setCircCategory] = useState<'all' | CircularCategory>('all');
+  const [circCategory, setCircCategory] = useState<CircularCategoryTab>('all');
+  const [filterExtraCategory, setFilterExtraCategory] = useState<'all' | CircularCategory>('all');
   const [circQuery, setCircQuery] = useState('');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [filterJobType, setFilterJobType] = useState('');
@@ -219,6 +220,7 @@ export function JobCenterModule() {
   );
 
   const [selectedCircular, setSelectedCircular] = useState<JobCircular | null>(null);
+  const [detailFocusRules, setDetailFocusRules] = useState(false);
   const [savingToTrackerId, setSavingToTrackerId] = useState<string | null>(null);
   const [savedCircularIds, setSavedCircularIds] = useState<Set<string>>(new Set());
 
@@ -303,13 +305,49 @@ export function JobCenterModule() {
     [jobNotifications],
   );
 
+  const activeCirculars = useMemo(
+    () =>
+      circulars.filter(
+        (c) =>
+          c.verificationStatus === 'published' &&
+          (!c.applicationDeadline || c.applicationDeadline >= todayIso),
+      ),
+    [circulars, todayIso],
+  );
+
+  const publishedCount = activeCirculars.length;
+
+  const totalOpenVacancies = useMemo(
+    () =>
+      activeCirculars.reduce((sum, c) => sum + extractVacancyNumber(c.vacancyCount), 0),
+    [activeCirculars],
+  );
+
+  const endingTomorrowCount = useMemo(
+    () =>
+      activeCirculars.filter(
+        (c) => getDaysRemaining(c.applicationDeadline ?? undefined, todayIso) === 1,
+      ).length,
+    [activeCirculars, todayIso],
+  );
+
+  const expiredCount = useMemo(
+    () =>
+      circulars.filter(
+        (c) =>
+          c.verificationStatus === 'expired' ||
+          (Boolean(c.applicationDeadline) && (c.applicationDeadline ?? '') < todayIso),
+      ).length,
+    [circulars, todayIso],
+  );
+
   const filteredCirculars = useMemo(() => {
     const q = circQuery.trim().toLowerCase();
     const orgQ = filterOrg.trim().toLowerCase();
     const distQ = filterDistrict.trim().toLowerCase();
     const minSalaryNum = Number(filterSalaryMin);
 
-    return circulars.filter((c) => {
+    const matched = circulars.filter((c) => {
       const isExpiredByDate =
         c.verificationStatus === 'expired' ||
         (Boolean(c.applicationDeadline) && (c.applicationDeadline ?? '') < todayIso);
@@ -317,7 +355,14 @@ export function JobCenterModule() {
       if (circularStatusTab === 'published' && isExpiredByDate) return false;
       if (circularStatusTab === 'expired' && !isExpiredByDate) return false;
 
-      if (circCategory !== 'all' && c.category !== circCategory) return false;
+      if (circCategory === 'government' && c.category !== 'government') return false;
+      if (circCategory === 'bank' && c.category !== 'bank') return false;
+      if (circCategory === 'education' && c.category !== 'teacher' && c.category !== 'university') {
+        return false;
+      }
+      if (circCategory === 'defense' && c.category !== 'defense') return false;
+
+      if (filterExtraCategory !== 'all' && c.category !== filterExtraCategory) return false;
 
       if (q) {
         const hay = [
@@ -328,6 +373,7 @@ export function JobCenterModule() {
           c.district,
           c.summary,
           c.circularNumber,
+          c.applicationProcess,
         ]
           .join(' ')
           .toLowerCase();
@@ -362,7 +408,6 @@ export function JobCenterModule() {
       if (filterAgeMax.trim()) {
         const ageDigits = filterAgeMax.replace(/[^\d]/g, '');
         if (ageDigits && !c.ageLimit.includes(ageDigits)) {
-          // Only exclude if explicit age digits appear and don't match
           const numbersInCircular = c.ageLimit.match(/\d{2}/g);
           if (numbersInCircular && !numbersInCircular.some((n) => Number(n) >= Number(ageDigits))) {
             return false;
@@ -377,11 +422,36 @@ export function JobCenterModule() {
 
       return true;
     });
+
+    // Always sort closest upcoming deadline first for active circulars
+    return [...matched].sort((a, b) => {
+      const aDate = a.applicationDeadline ?? '';
+      const bDate = b.applicationDeadline ?? '';
+
+      if (circularStatusTab === 'published') {
+        if (aDate && bDate) {
+          const cmp = aDate.localeCompare(bDate);
+          if (cmp !== 0) return cmp;
+        } else if (aDate || bDate) {
+          return aDate ? -1 : 1;
+        }
+      } else {
+        if (aDate && bDate) {
+          const cmp = bDate.localeCompare(aDate);
+          if (cmp !== 0) return cmp;
+        } else if (aDate || bDate) {
+          return aDate ? -1 : 1;
+        }
+      }
+
+      return (b.publishedAt ?? b.createdAt).localeCompare(a.publishedAt ?? a.createdAt);
+    });
   }, [
     circulars,
     circularStatusTab,
     todayIso,
     circCategory,
+    filterExtraCategory,
     circQuery,
     filterJobType,
     filterEducation,
@@ -392,26 +462,6 @@ export function JobCenterModule() {
     filterAgeMax,
     filterDeadlineWindow,
   ]);
-
-  const publishedCount = useMemo(
-    () =>
-      circulars.filter(
-        (c) =>
-          c.verificationStatus === 'published' &&
-          (!c.applicationDeadline || c.applicationDeadline >= todayIso),
-      ).length,
-    [circulars, todayIso],
-  );
-
-  const expiredCount = useMemo(
-    () =>
-      circulars.filter(
-        (c) =>
-          c.verificationStatus === 'expired' ||
-          (Boolean(c.applicationDeadline) && (c.applicationDeadline ?? '') < todayIso),
-      ).length,
-    [circulars, todayIso],
-  );
 
   const handleSaveCircularToTracker = async (circ: JobCircular) => {
     setSavingToTrackerId(circ.id);
@@ -469,6 +519,7 @@ export function JobCenterModule() {
       if (target) {
         setNotifOpen(false);
         setMainTab('circulars');
+        setDetailFocusRules(false);
         setSelectedCircular(target);
       }
     }
@@ -476,6 +527,7 @@ export function JobCenterModule() {
 
   const resetCircularFilters = () => {
     setCircCategory('all');
+    setFilterExtraCategory('all');
     setCircQuery('');
     setFilterJobType('');
     setFilterEducation('');
@@ -641,33 +693,43 @@ export function JobCenterModule() {
     showSuccess(t.jobs.deletedSuccess);
   };
 
-  return (
-    <div className="space-y-5 min-w-0">
-      <SectionHeader
-        moduleId="jobs"
-        title={t.modules.jobs.title}
-        subtitle={t.modules.jobs.subtitle}
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setNotifOpen(true)}
-              aria-label={isBn ? 'চাকরি নোটিফিকেশন' : 'Job Alerts'}
-              className="relative"
-            >
-              <Bell className="h-4 w-4 text-[#2563EB] dark:text-blue-400" />
-              <span className="hidden sm:inline">{isBn ? 'সতর্কতা' : 'Alerts'}</span>
-              {unreadNotifCount > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-[#2563EB] text-white text-[10.5px] font-bold tabular-nums">
-                  {localizeDigits(unreadNotifCount, language)}
-                </span>
-              )}
-            </Button>
+  const categoryTabs: { id: CircularCategoryTab; label: string }[] = [
+    { id: 'all', label: isBn ? 'সব' : 'All' },
+    { id: 'government', label: isBn ? 'সরকারি' : 'Government' },
+    { id: 'bank', label: isBn ? 'ব্যাংক' : 'Bank' },
+    { id: 'education', label: isBn ? 'শিক্ষা' : 'Education' },
+    { id: 'defense', label: isBn ? 'প্রতিরক্ষা' : 'Defense' },
+  ];
 
-            <Button
-              variant="secondary"
-              size="icon"
+  const activeAdvancedFilterCount = [
+    filterExtraCategory !== 'all' ? '1' : '',
+    filterJobType,
+    filterEducation,
+    filterOrg,
+    filterDivision,
+    filterDistrict,
+    filterSalaryMin,
+    filterAgeMax,
+    filterDeadlineWindow !== 'all' ? '1' : '',
+  ].filter(Boolean).length;
+
+  return (
+    <div className="font-hind text-[#1D1733] dark:text-[#F4F1FF] space-y-4 sm:space-y-5 min-w-0">
+      {/* ১. "Career Desk" হেডার, ট্যাগলাইন ও নোটিফিকেশন */}
+      <header className="bg-white dark:bg-[#19142B] rounded-[20px] border border-[#E7E2F7] dark:border-[#2C2447] p-4 sm:px-5 sm:py-4 shadow-[0_2px_10px_rgba(29,23,51,0.04)] space-y-3">
+        <div className="flex items-start sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-[20px] sm:text-[22px] font-bold tracking-tight text-[#1D1733] dark:text-[#F4F1FF] leading-tight">
+              Career Desk
+            </h1>
+            <p className="mt-0.5 text-[12.5px] sm:text-[13.5px] text-[#5C5470] dark:text-[#B9B2D3] leading-snug">
+              {BRAND_TAGLINE[language]}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
               onClick={() => {
                 void refreshJobs();
                 void loadCircularsAndNotifications();
@@ -675,77 +737,97 @@ export function JobCenterModule() {
               disabled={isLoading || circularsLoading}
               aria-label={t.jobs.retry}
               title={t.jobs.retry}
+              className="min-h-[44px] min-w-[44px] rounded-[14px] inline-flex items-center justify-center bg-[#F1EEFA] hover:bg-[#E4DDF8] dark:bg-[#251E3E] dark:hover:bg-[#312852] text-[#1D1733] dark:text-[#F4F1FF] transition-colors cursor-pointer disabled:opacity-60"
             >
               <RefreshCw
-                className={`h-4 w-4 ${isLoading || circularsLoading ? 'animate-spin' : ''}`}
+                className={`h-[18px] w-[18px] ${isLoading || circularsLoading ? 'animate-spin' : ''}`}
               />
-            </Button>
+            </button>
 
-            <Button variant="primary" onClick={openAdd} disabled={missingTable}>
+            <button
+              type="button"
+              onClick={() => setNotifOpen(true)}
+              aria-label={isBn ? 'চাকরি নোটিফিকেশন' : 'Job Alerts'}
+              className="relative min-h-[44px] px-3 sm:px-3.5 rounded-[14px] inline-flex items-center justify-center gap-1.5 bg-[#F1EEFA] hover:bg-[#E4DDF8] dark:bg-[#251E3E] dark:hover:bg-[#312852] text-[#1D1733] dark:text-[#F4F1FF] text-[13.5px] font-semibold transition-colors cursor-pointer"
+            >
+              <Bell className="h-[18px] w-[18px] text-[#0B6E4F] dark:text-[#34D399]" />
+              <span className="hidden sm:inline">{isBn ? 'নোটিফিকেশন' : 'Alerts'}</span>
+              {unreadNotifCount > 0 && (
+                <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#D9234B] text-white text-[11px] font-bold tabular-nums inline-flex items-center justify-center">
+                  {localizeDigits(unreadNotifCount, language)}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Integrated Job Center Sub-Module Switcher */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#EFEBF9] dark:border-[#2A2244]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setMainTab('circulars')}
+              className={`min-h-[44px] px-3.5 sm:px-4 rounded-[14px] text-[13.5px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                mainTab === 'circulars'
+                  ? 'bg-[#0B6E4F] text-white shadow-xs'
+                  : 'bg-[#F6F4FC] dark:bg-[#221B3A] text-[#5C5470] dark:text-[#C5BEDD] hover:text-[#1D1733] dark:hover:text-white'
+              }`}
+            >
+              <Sparkles className="h-4 w-4 shrink-0" />
+              <span>
+                {isBn ? 'সার্কুলার' : 'Circulars'} ({localizeDigits(publishedCount, language)})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMainTab('tracker')}
+              className={`min-h-[44px] px-3.5 sm:px-4 rounded-[14px] text-[13.5px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                mainTab === 'tracker'
+                  ? 'bg-[#0B6E4F] text-white shadow-xs'
+                  : 'bg-[#F6F4FC] dark:bg-[#221B3A] text-[#5C5470] dark:text-[#C5BEDD] hover:text-[#1D1733] dark:hover:text-white'
+              }`}
+            >
+              <Briefcase className="h-4 w-4 shrink-0" />
+              <span>
+                {isBn ? 'আমার আবেদন' : 'Tracker'} ({localizeDigits(jobs.length, language)})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMainTab('admin')}
+              className={`min-h-[44px] px-3.5 sm:px-4 rounded-[14px] text-[13.5px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                mainTab === 'admin'
+                  ? 'bg-[#0B6E4F] text-white shadow-xs'
+                  : 'bg-[#F6F4FC] dark:bg-[#221B3A] text-[#5C5470] dark:text-[#C5BEDD] hover:text-[#1D1733] dark:hover:text-white'
+              }`}
+            >
+              <ShieldCheck className="h-4 w-4 shrink-0" />
+              <span>{isBn ? 'অটো কালেকশন' : 'Auto Collection'}</span>
+            </button>
+          </div>
+
+          {mainTab === 'tracker' && (
+            <Button
+              variant="emerald"
+              onClick={openAdd}
+              disabled={missingTable}
+              className="min-h-[44px] rounded-[14px]"
+            >
               <Plus className="h-4 w-4" />
               <span>{t.jobs.addJob}</span>
             </Button>
-          </div>
-        }
-        className="pb-1"
-      />
-
-      {/* Primary Job Center Section Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-[#24324D] pb-3">
-        <div className="inline-flex flex-wrap rounded-2xl border border-[#DCE4F0] dark:border-[#24324D] bg-white dark:bg-[#121B2E] p-1 gap-1">
-          <button
-            type="button"
-            onClick={() => setMainTab('circulars')}
-            className={`px-4 py-2 rounded-xl text-[13.5px] font-bold transition-colors cursor-pointer flex items-center gap-2 ${
-              mainTab === 'circulars'
-                ? 'bg-[#2563EB] text-white shadow-xs'
-                : 'text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F5F9] dark:hover:bg-[#1A263D]'
-            }`}
-          >
-            <Sparkles className="h-4 w-4" />
-            <span>
-              {isBn ? 'চাকরির সার্কুলার' : 'Job Circulars'} (
-              {localizeDigits(publishedCount, language)})
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMainTab('tracker')}
-            className={`px-4 py-2 rounded-xl text-[13.5px] font-bold transition-colors cursor-pointer flex items-center gap-2 ${
-              mainTab === 'tracker'
-                ? 'bg-[#2563EB] text-white shadow-xs'
-                : 'text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F5F9] dark:hover:bg-[#1A263D]'
-            }`}
-          >
-            <Briefcase className="h-4 w-4" />
-            <span>
-              {isBn ? 'আমার আবেদন ট্র্যাকার' : 'My Applications'} (
-              {localizeDigits(jobs.length, language)})
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMainTab('admin')}
-            className={`px-4 py-2 rounded-xl text-[13.5px] font-bold transition-colors cursor-pointer flex items-center gap-2 ${
-              mainTab === 'admin'
-                ? 'bg-[#059669] text-white shadow-xs'
-                : 'text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F5F9] dark:hover:bg-[#1A263D]'
-            }`}
-          >
-            <ShieldCheck className="h-4 w-4" />
-            <span>Automatic Job Collection</span>
-          </button>
+          )}
         </div>
-      </div>
+      </header>
 
       {/* Global action feedback alerts */}
       {actionError && !error && <StateNotice tone="error" message={actionError} />}
       {actionSuccess && <StateNotice tone="success" message={actionSuccess} />}
 
       {/* ===================================================================== */}
-      {/* TAB 1: AUTOMATIC + PUBLISHED JOB CIRCULARS                            */}
+      {/* TAB 1: REDESIGNED JOB CIRCULARS LIST PAGE                             */}
       {/* ===================================================================== */}
       {mainTab === 'circulars' && (
         <div className="space-y-4">
@@ -759,92 +841,119 @@ export function JobCenterModule() {
             />
           )}
 
-          {/* Active Published vs Expired Separate Tabs + Search + Filter Toggle */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="inline-flex rounded-xl border border-[#DCE4F0] dark:border-[#24324D] bg-white dark:bg-[#121B2E] p-1 gap-1 self-start">
-              <button
-                type="button"
-                onClick={() => setCircularStatusTab('published')}
-                className={`px-3.5 py-1.5 rounded-lg text-[13px] font-semibold cursor-pointer transition-colors ${
-                  circularStatusTab === 'published'
-                    ? 'bg-emerald-600 text-white'
-                    : 'text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F5F9] dark:hover:bg-[#1A263D]'
-                }`}
-              >
-                {isBn ? 'চলমান সার্কুলার' : 'Published'} ({localizeDigits(publishedCount, language)})
-              </button>
-              <button
-                type="button"
-                onClick={() => setCircularStatusTab('expired')}
-                className={`px-3.5 py-1.5 rounded-lg text-[13px] font-semibold cursor-pointer transition-colors ${
-                  circularStatusTab === 'expired'
-                    ? 'bg-slate-700 text-white'
-                    : 'text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F5F9] dark:hover:bg-[#1A263D]'
-                }`}
-              >
-                {isBn ? 'মেয়াদোত্তীর্ণ সার্কুলার' : 'Expired'} ({localizeDigits(expiredCount, language)})
-              </button>
-            </div>
+          {/* ২. সবুজ "সরকারি চাকরি" ব্যানার (#0B6E4F) */}
+          <section className="rounded-[20px] bg-[#0B6E4F] text-white p-5 sm:p-6 shadow-[0_4px_16px_rgba(11,110,79,0.22)]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="text-[22px] sm:text-[26px] font-bold leading-tight text-white">
+                  {isBn ? 'সরকারি চাকরি' : 'Government Jobs'}
+                </h2>
+                <p className="mt-1 text-[13px] sm:text-[14px] text-white/90 font-medium">
+                  {isBn
+                    ? 'শেষ তারিখের ক্যালেন্ডার · সবচেয়ে কাছেরটি সবার আগে'
+                    : 'Deadline Calendar · Closest Deadline First'}
+                </p>
+              </div>
 
-            <div className="flex flex-1 md:max-w-lg items-center gap-2">
-              <SearchInput
+              <div className="inline-flex rounded-[16px] bg-white/15 p-1 gap-1 self-start sm:self-center">
+                <button
+                  type="button"
+                  onClick={() => setCircularStatusTab('published')}
+                  className={`min-h-[44px] px-4 rounded-[12px] text-[13.5px] font-bold transition-colors cursor-pointer ${
+                    circularStatusTab === 'published'
+                      ? 'bg-white text-[#0B6E4F] shadow-xs'
+                      : 'text-white/90 hover:bg-white/10'
+                  }`}
+                >
+                  {isBn ? 'চলমান' : 'Active'} ({localizeDigits(publishedCount, language)})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCircularStatusTab('expired')}
+                  className={`min-h-[44px] px-4 rounded-[12px] text-[13.5px] font-bold transition-colors cursor-pointer ${
+                    circularStatusTab === 'expired'
+                      ? 'bg-white text-[#1D1733] shadow-xs'
+                      : 'text-white/90 hover:bg-white/10'
+                  }`}
+                >
+                  {isBn ? 'মেয়াদোত্তীর্ণ' : 'Expired'} ({localizeDigits(expiredCount, language)})
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* ৩. সার্চ ও ফিল্টার */}
+          <div className="flex items-stretch gap-2.5">
+            <div className="flex-1 min-h-[48px] bg-white dark:bg-[#19142B] rounded-[20px] border border-[#E7E2F7] dark:border-[#2C2447] px-3.5 sm:px-4 flex items-center gap-2.5 shadow-[0_2px_8px_rgba(29,23,51,0.03)] focus-within:border-[#0B6E4F]">
+              <Search className="h-[18px] w-[18px] text-[#6B6384] dark:text-[#A9A1C4] shrink-0" />
+              <input
+                type="search"
                 value={circQuery}
-                onChange={setCircQuery}
+                onChange={(e) => setCircQuery(e.target.value)}
+                aria-label={isBn ? 'চাকরি খুঁজুন' : 'Search jobs'}
                 placeholder={
-                  isBn ? 'পদ, প্রতিষ্ঠান, জেলা বা যোগ্যতা খুঁজুন...' : 'Search post, organization, district...'
+                  isBn ? 'প্রতিষ্ঠান, পদ, জেলা বা যোগ্যতা খুঁজুন...' : 'Search organization, post, district...'
                 }
-                className="flex-1"
+                className="w-full bg-transparent text-[14.5px] text-[#1D1733] dark:text-[#F4F1FF] placeholder:text-[#787091] dark:placeholder:text-[#8E86AB] focus:outline-none py-2.5"
               />
-              <Button
-                variant={showAdvancedFilters ? 'primary' : 'secondary'}
-                size="sm"
-                onClick={() => setShowAdvancedFilters((prev) => !prev)}
-              >
-                <Filter className="h-4 w-4" />
-                <span>{isBn ? 'ফিল্টার' : 'Filters'}</span>
-              </Button>
+              {circQuery && (
+                <button
+                  type="button"
+                  onClick={() => setCircQuery('')}
+                  aria-label={isBn ? 'সার্চ মুছুন' : 'Clear search'}
+                  className="min-h-[44px] min-w-[44px] -mr-2 rounded-[14px] inline-flex items-center justify-center text-[#6B6384] hover:text-[#1D1733] dark:text-[#A9A1C4] dark:hover:text-white cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
             </div>
-          </div>
 
-          {/* 8 Circular Categories */}
-          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setCircCategory('all')}
-              className={`px-3 py-1.5 rounded-xl text-[12.5px] font-semibold border cursor-pointer transition-colors ${
-                circCategory === 'all'
-                  ? 'bg-[#0F2849] text-white border-[#0F2849] dark:bg-blue-600 dark:border-blue-600'
-                  : 'bg-white dark:bg-[#121B2E] text-[#475569] dark:text-[#CBD5E1] border-[#DCE4F0] dark:border-[#24324D]'
+              onClick={() => setShowAdvancedFilters((prev) => !prev)}
+              aria-expanded={showAdvancedFilters}
+              className={`min-h-[48px] px-4 sm:px-5 rounded-[20px] inline-flex items-center justify-center gap-2 text-[14px] font-bold border transition-colors cursor-pointer shrink-0 ${
+                showAdvancedFilters || activeAdvancedFilterCount > 0
+                  ? 'bg-[#0B6E4F] text-white border-[#0B6E4F]'
+                  : 'bg-white dark:bg-[#19142B] text-[#1D1733] dark:text-[#F4F1FF] border-[#E7E2F7] dark:border-[#2C2447] hover:border-[#0B6E4F]/50'
               }`}
             >
-              {t.common.all}
+              <Filter className="h-4 w-4 shrink-0" />
+              <span>{isBn ? 'ফিল্টার' : 'Filter'}</span>
+              {activeAdvancedFilterCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-[11px] font-bold tabular-nums">
+                  {localizeDigits(activeAdvancedFilterCount, language)}
+                </span>
+              )}
             </button>
-            {CIRCULAR_CATEGORY_LIST.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCircCategory(cat)}
-                className={`px-3 py-1.5 rounded-xl text-[12.5px] font-semibold border cursor-pointer transition-colors ${
-                  circCategory === cat
-                    ? 'bg-[#0F2849] text-white border-[#0F2849] dark:bg-blue-600 dark:border-blue-600'
-                    : 'bg-white dark:bg-[#121B2E] text-[#475569] dark:text-[#CBD5E1] border-[#DCE4F0] dark:border-[#24324D]'
-                }`}
-              >
-                {getCircularCategoryLabel(cat, language)}
-              </button>
-            ))}
           </div>
 
-          {/* 8 Advanced Filters Panel */}
+          {/* Collapsible Advanced Filters Drawer */}
           {showAdvancedFilters && (
-            <Card className="space-y-3 bg-[#F8FAFE] dark:bg-[#0E1626]">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="bg-white dark:bg-[#19142B] rounded-[20px] border border-[#E7E2F7] dark:border-[#2C2447] p-4 sm:p-5 space-y-3 shadow-[0_2px_10px_rgba(29,23,51,0.04)]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <Field htmlFor="flt-extra-cat" label={isBn ? 'সব খাত (অতিরিক্ত)' : 'Specific Sector'}>
+                  <Select
+                    id="flt-extra-cat"
+                    value={filterExtraCategory}
+                    onChange={(e) =>
+                      setFilterExtraCategory(e.target.value as 'all' | CircularCategory)
+                    }
+                  >
+                    <option value="all">{t.common.all}</option>
+                    {CIRCULAR_CATEGORY_LIST.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {getCircularCategoryLabel(cat, language)}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
                 <Field htmlFor="flt-jobtype" label={isBn ? 'চাকরির ধরন' : 'Job Type'}>
                   <Input
                     id="flt-jobtype"
                     value={filterJobType}
                     onChange={(e) => setFilterJobType(e.target.value)}
-                    placeholder={isBn ? 'স্থায়ী / চুক্তিভিত্তিক' : 'Permanent / Contractual'}
+                    placeholder={isBn ? 'স্থায়ী / চুক্তিভিত্তিক' : 'Permanent / Contractual'}
                   />
                 </Field>
                 <Field htmlFor="flt-edu" label={isBn ? 'শিক্ষাগত যোগ্যতা' : 'Education'}>
@@ -901,7 +1010,7 @@ export function JobCenterModule() {
                     placeholder="16000"
                   />
                 </Field>
-                <Field htmlFor="flt-age" label={isBn ? 'সর্বোচ্চ বয়সসীমা' : 'Max Age Limit'}>
+                <Field htmlFor="flt-age" label={isBn ? 'সর্বোচ্চ বয়সসীমা' : 'Max Age Limit'}>
                   <Input
                     id="flt-age"
                     type="number"
@@ -928,198 +1037,266 @@ export function JobCenterModule() {
                   </Select>
                 </Field>
               </div>
-              <div className="flex justify-end">
-                <Button variant="ghost" size="sm" onClick={resetCircularFilters}>
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={resetCircularFilters}
+                  className="min-h-[44px] px-4 rounded-[14px] bg-[#F1EEFA] hover:bg-[#E4DDF8] dark:bg-[#251E3E] dark:hover:bg-[#312852] text-[13.5px] font-bold text-[#1D1733] dark:text-[#F4F1FF] cursor-pointer transition-colors"
+                >
                   {isBn ? 'সব ফিল্টার রিসেট করুন' : 'Reset Filters'}
-                </Button>
+                </button>
               </div>
-            </Card>
+            </div>
           )}
 
-          {/* Circulars List */}
+          {/* ৪. তিনটি সংখ্যার বক্স: চলমান, মোট পদ, কাল শেষ */}
+          <section
+            aria-label={isBn ? 'চাকরির সারসংক্ষেপ' : 'Circular statistics'}
+            className="grid grid-cols-3 gap-2.5 sm:gap-4"
+          >
+            <div className="bg-white dark:bg-[#19142B] rounded-[20px] border border-[#E7E2F7] dark:border-[#2C2447] p-3.5 sm:p-5 text-center shadow-[0_2px_10px_rgba(29,23,51,0.04)]">
+              <div className="text-[24px] sm:text-[30px] font-bold leading-none tabular-nums text-[#0B6E4F] dark:text-[#34D399]">
+                {localizeDigits(publishedCount, language)}
+              </div>
+              <div className="mt-1.5 text-[12.5px] sm:text-[13.5px] font-semibold text-[#5C5470] dark:text-[#B9B2D3]">
+                {isBn ? 'চলমান' : 'Ongoing'}
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-[#19142B] rounded-[20px] border border-[#E7E2F7] dark:border-[#2C2447] p-3.5 sm:p-5 text-center shadow-[0_2px_10px_rgba(29,23,51,0.04)]">
+              <div className="text-[24px] sm:text-[30px] font-bold leading-none tabular-nums text-[#1D1733] dark:text-[#F4F1FF]">
+                {localizeDigits(totalOpenVacancies, language)}
+              </div>
+              <div className="mt-1.5 text-[12.5px] sm:text-[13.5px] font-semibold text-[#5C5470] dark:text-[#B9B2D3]">
+                {isBn ? 'মোট পদ' : 'Total Posts'}
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-[#19142B] rounded-[20px] border border-[#E7E2F7] dark:border-[#2C2447] p-3.5 sm:p-5 text-center shadow-[0_2px_10px_rgba(29,23,51,0.04)]">
+              <div className="text-[24px] sm:text-[30px] font-bold leading-none tabular-nums text-[#D9234B] dark:text-[#FB7185]">
+                {localizeDigits(endingTomorrowCount, language)}
+              </div>
+              <div className="mt-1.5 text-[12.5px] sm:text-[13.5px] font-semibold text-[#5C5470] dark:text-[#B9B2D3]">
+                {isBn ? 'কাল শেষ' : 'Ends Tomorrow'}
+              </div>
+            </div>
+          </section>
+
+          {/* ৫. ক্যাটাগরি: সব, সরকারি, ব্যাংক, শিক্ষা, প্রতিরক্ষা */}
+          <div
+            role="tablist"
+            aria-label={isBn ? 'চাকরির ক্যাটাগরি' : 'Job categories'}
+            className="flex items-center gap-2 overflow-x-auto pb-1"
+          >
+            {categoryTabs.map((cat) => {
+              const active = circCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  role="tab"
+                  aria-selected={active}
+                  type="button"
+                  onClick={() => setCircCategory(cat.id)}
+                  className={`min-h-[44px] px-4 sm:px-5 rounded-[16px] text-[14px] font-semibold whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#0B6E4F] text-white border-[#0B6E4F] shadow-xs'
+                      : 'bg-white dark:bg-[#19142B] text-[#1D1733] dark:text-[#E5E0F7] border-[#E5DFF6] dark:border-[#2D2548] hover:border-[#0B6E4F]/50'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* ৬. কার্ড: বাঁয়ে শেষ তারিখের রঙিন ব্লক, বাকি দিন, প্রতিষ্ঠান, পদসংখ্যা, আবেদন পদ্ধতি ও দুটি বাটন */}
           {circularsLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-4">
               <CardSkeleton rows={3} />
               <CardSkeleton rows={3} />
             </div>
           ) : filteredCirculars.length === 0 ? (
-            <Card>
+            <div className="bg-white dark:bg-[#19142B] rounded-[20px] border border-[#E7E2F7] dark:border-[#2C2447] p-4 shadow-[0_2px_10px_rgba(29,23,51,0.04)]">
               <EmptyState
-                icon={<Sparkles className="h-5 w-5" />}
+                icon={<Sparkles className="h-5 w-5 text-[#0B6E4F]" />}
                 title={
                   circularStatusTab === 'expired'
                     ? isBn
-                      ? 'কোনো মেয়াদোত্তীর্ণ সার্কুলার নেই'
+                      ? 'কোনো মেয়াদোত্তীর্ণ সার্কুলার নেই'
                       : 'No expired circulars'
                     : isBn
-                      ? 'এই মুহূর্তে কোনো প্রকাশিত সার্কুলার নেই'
-                      : 'No published job circulars yet'
+                      ? 'এই মুহূর্তে কোনো চলমান সার্কুলার নেই'
+                      : 'No active job circulars match'
                 }
                 description={
                   isBn
-                    ? 'Automatic Job Collection ট্যাব থেকে সরকারি/বেসরকারি উৎস স্ক্যান করুন অথবা সরাসরি সার্কুলার লিংক/PDF আপলোড করে যুক্ত করুন।'
-                    : 'Scan configured govt/private sources or submit a circular URL/PDF in the Automatic Job Collection tab.'
+                    ? 'ফিল্টার রিসেট করুন অথবা অটো কালেকশন ট্যাব থেকে সরকারি/বেসরকারি উৎস স্ক্যান করুন।'
+                    : 'Reset your filters or scan sources from the Auto Collection tab.'
                 }
-                actionLabel={isBn ? 'Automatic Job Collection খুলুন' : 'Open Collection Dashboard'}
-                onAction={() => setMainTab('admin')}
+                actionLabel={
+                  activeAdvancedFilterCount > 0 || circCategory !== 'all' || circQuery
+                    ? isBn
+                      ? 'সব ফিল্টার রিসেট করুন'
+                      : 'Reset Filters'
+                    : isBn
+                      ? 'অটো কালেকশন খুলুন'
+                      : 'Open Collection Dashboard'
+                }
+                onAction={
+                  activeAdvancedFilterCount > 0 || circCategory !== 'all' || circQuery
+                    ? resetCircularFilters
+                    : () => setMainTab('admin')
+                }
               />
-            </Card>
+            </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-4">
               {filteredCirculars.map((circ) => {
-                const isNew = isCircularNew(circ.collectedAt);
-                const isSaved = savedCircularIds.has(circ.id);
+                const daysRemaining = getDaysRemaining(circ.applicationDeadline ?? undefined, todayIso);
+                const isExpired =
+                  circularStatusTab === 'expired' ||
+                  circ.verificationStatus === 'expired' ||
+                  (daysRemaining !== null && daysRemaining < 0);
+                const accent = getCircularUrgencyAccent(daysRemaining, isExpired);
+                const deadlineParts = getDeadlineBlockParts(circ.applicationDeadline, language);
+                const countdownText = formatCircularCountdown(
+                  circ.applicationDeadline,
+                  language,
+                  todayIso,
+                );
                 const safeApplyUrl = isSafeHttpUrl(circ.officialApplicationUrl)
                   ? circ.officialApplicationUrl
                   : '';
+                const onlineApply =
+                  !isExpired &&
+                  isOnlineApplicationCircular(circ.officialApplicationUrl, circ.applicationProcess);
+                const modeLabel = getShortApplicationMode(
+                  circ.officialApplicationUrl,
+                  circ.applicationProcess,
+                  language,
+                );
+                const vacancyNum = extractVacancyNumber(circ.vacancyCount);
+                const vacancyDisplay =
+                  vacancyNum > 0
+                    ? isBn
+                      ? `${localizeDigits(vacancyNum, 'bn')} পদ`
+                      : `${vacancyNum} Posts`
+                    : formatNoticeValue(circ.vacancyCount, language);
+                const showPostSubtitle =
+                  circ.postTitle &&
+                  circ.postTitle !== 'উল্লেখ নেই' &&
+                  circ.postTitle.trim().toLowerCase() !==
+                    circ.organizationName.trim().toLowerCase();
 
                 return (
-                  <Card key={circ.id} hoverable className="flex flex-col justify-between gap-4">
-                    <div className="space-y-3">
-                      {/* Badges Row */}
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${getCircularCategoryBadgeClass(
-                              circ.category,
-                            )}`}
-                          >
-                            {getCircularCategoryLabel(circ.category, language)}
+                  <article
+                    key={circ.id}
+                    className="flex items-stretch gap-3 sm:gap-3.5 min-w-0"
+                  >
+                    {/* বাঁয়ে শেষ তারিখের রঙিন ব্লক */}
+                    <div
+                      className="w-[68px] sm:w-[76px] shrink-0 rounded-[20px] flex flex-col items-center justify-center text-white px-2 py-3 select-none shadow-sm"
+                      style={{ backgroundColor: accent.hex }}
+                      aria-label={
+                        circ.applicationDeadline
+                          ? formatDateBD(circ.applicationDeadline, language)
+                          : isBn
+                            ? 'শেষ তারিখ উল্লেখ নেই'
+                            : 'Deadline in notice'
+                      }
+                    >
+                      {deadlineParts ? (
+                        <>
+                          <span className="text-[25px] sm:text-[28px] font-bold leading-none tabular-nums">
+                            {deadlineParts.day}
                           </span>
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${getVerificationStatusClass(
-                              circularStatusTab === 'expired' ? 'expired' : circ.verificationStatus,
-                            )}`}
-                          >
-                            {getVerificationStatusLabel(
-                              circularStatusTab === 'expired' ? 'expired' : circ.verificationStatus,
-                              language,
-                            )}
+                          <span className="text-[13px] font-medium mt-1 leading-none opacity-95">
+                            {deadlineParts.month}
                           </span>
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-700/40 dark:text-slate-200">
-                            {circ.sourceType === 'automatic'
-                              ? isBn
-                                ? 'স্বয়ংক্রিয়'
-                                : 'Auto'
-                              : isBn
-                                ? 'ম্যানুয়াল'
-                                : 'Manual'}
+                        </>
+                      ) : (
+                        <>
+                          <Calendar className="h-5 w-5 opacity-95" />
+                          <span className="text-[11px] font-semibold mt-1 leading-tight text-center">
+                            {isBn ? 'দেখুন' : 'Notice'}
                           </span>
-                          {isNew && circularStatusTab === 'published' && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-600 text-white">
-                              {isBn ? 'নতুন' : 'New'}
-                            </span>
-                          )}
+                        </>
+                      )}
+                    </div>
+
+                    {/* ডানে সাদা কার্ড (rounded-[20px], curved colored left edge) */}
+                    <div className="flex-1 min-w-0 bg-white dark:bg-[#19142B] rounded-[20px] relative overflow-hidden p-4 sm:p-5 border border-[#ECE8F8] dark:border-[#2C2447] shadow-[0_3px_14px_rgba(29,23,51,0.05)] flex flex-col justify-between gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-0 top-0 bottom-0 w-[6px]"
+                        style={{ backgroundColor: accent.hex }}
+                      />
+
+                      <div className="pl-2.5 space-y-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="text-[17px] sm:text-[18px] font-bold text-[#1D1733] dark:text-[#F4F1FF] leading-snug break-words">
+                            {formatNoticeValue(circ.organizationName, language)}
+                          </h3>
                           {circ.isRevised && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                            <span className="shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#FFF4E5] text-[#D96B08] dark:bg-[#D96B08]/20 dark:text-[#FB923C]">
                               {isBn ? 'সংশোধিত' : 'Revised'}
                             </span>
                           )}
                         </div>
 
-                        {circ.applicationDeadline && (
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-semibold ${deadlineBadgeClass(
-                              circ.applicationDeadline,
-                              todayIso,
-                            )}`}
-                          >
-                            {formatDeadlineCountdown(circ.applicationDeadline, language, todayIso)}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Organization Monogram + Post */}
-                      <div className="flex items-start gap-3 min-w-0">
-                        <div className="h-11 w-11 rounded-xl bg-[#0F2849] text-white font-bold text-sm flex items-center justify-center shrink-0">
-                          {getOrgMonogram(circ.organizationName)}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="text-[16px] font-bold text-[#0F172A] dark:text-[#F8FAFC] leading-snug line-clamp-2">
+                        {showPostSubtitle && (
+                          <p className="text-[13.5px] font-medium text-[#4A4263] dark:text-[#C5BEDD] line-clamp-1">
                             {circ.postTitle}
-                          </h3>
-                          <p className="mt-0.5 text-[13.5px] font-medium text-[#334155] dark:text-[#CBD5E1] flex items-center gap-1.5 truncate">
-                            <Building2 className="h-3.5 w-3.5 text-[#2563EB] dark:text-blue-400 shrink-0" />
-                            <span className="truncate">{circ.organizationName}</span>
                           </p>
-                        </div>
-                      </div>
-
-                      {/* Key Highlights */}
-                      <div className="grid grid-cols-2 gap-2 text-[12.5px] text-[#475569] dark:text-[#CBD5E1]">
-                        <div className="flex items-center gap-1.5 truncate">
-                          <Users className="h-3.5 w-3.5 text-[#2563EB] shrink-0" />
-                          <span className="truncate">
-                            {isBn ? 'পদ:' : 'Vacancy:'} {circ.vacancyCount}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5 truncate">
-                          <Calendar className="h-3.5 w-3.5 text-orange-600 shrink-0" />
-                          <span className="truncate">
-                            {circ.applicationDeadline
-                              ? formatDateBD(circ.applicationDeadline, language)
-                              : circ.applicationDeadlineText}
-                          </span>
-                        </div>
-                        {(circ.division || circ.district) && (
-                          <div className="flex items-center gap-1.5 truncate col-span-2">
-                            <MapPin className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                            <span className="truncate">
-                              {[circ.division, circ.district].filter(Boolean).join(', ')}
-                            </span>
-                          </div>
                         )}
+
+                        <p className="text-[13.5px] font-medium text-[#5C5470] dark:text-[#B9B2D3]">
+                          {vacancyDisplay} · {modeLabel}
+                        </p>
+
+                        <p className={`text-[14px] font-bold pt-0.5 ${accent.softTextClass}`}>
+                          {countdownText}
+                        </p>
                       </div>
-                    </div>
 
-                    {/* Actions Row */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E2E8F0] dark:border-[#24324D]">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => setSelectedCircular(circ)}
+                      {/* দুটি বাটন (min-h-[44px]) */}
+                      <div className="pl-2.5 grid grid-cols-2 gap-2.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDetailFocusRules(false);
+                            setSelectedCircular(circ);
+                          }}
+                          className="min-h-[44px] px-3 rounded-[14px] bg-[#F1EEFA] hover:bg-[#E4DDF8] dark:bg-[#251E3E] dark:hover:bg-[#312852] text-[#1D1733] dark:text-[#F4F1FF] text-[14px] font-bold inline-flex items-center justify-center transition-colors cursor-pointer"
                         >
-                          <Eye className="h-3.5 w-3.5" />
-                          <span>{isBn ? 'বিজ্ঞপ্তি দেখুন' : 'View Circular'}</span>
-                        </Button>
+                          {isBn ? 'বিস্তারিত' : 'Details'}
+                        </button>
 
-                        {safeApplyUrl && circularStatusTab === 'published' && (
+                        {onlineApply && safeApplyUrl ? (
                           <a
                             href={safeApplyUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl text-[13px] font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition-colors"
+                            className="min-h-[44px] px-3 rounded-[14px] bg-[#0B6E4F] hover:bg-[#09593F] text-white text-[14px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
                           >
-                            <span>{isBn ? 'আবেদন করুন' : 'Apply'}</span>
-                            <ExternalLink className="h-3.5 w-3.5" />
+                            <span>{isBn ? 'আবেদন করুন' : 'Apply Now'}</span>
+                            <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                           </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDetailFocusRules(true);
+                              setSelectedCircular(circ);
+                            }}
+                            className="min-h-[44px] px-3 rounded-[14px] bg-[#1D1733] hover:bg-[#2D254B] dark:bg-[#0B6E4F] dark:hover:bg-[#09593F] text-white text-[14px] font-bold inline-flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            {isBn ? 'আবেদনের নিয়ম' : 'Apply Rules'}
+                          </button>
                         )}
                       </div>
-
-                      <Button
-                        variant={isSaved ? 'secondary' : 'emerald'}
-                        size="sm"
-                        disabled={savingToTrackerId === circ.id || isSaved}
-                        onClick={() => void handleSaveCircularToTracker(circ)}
-                      >
-                        {savingToTrackerId === circ.id ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <BookmarkPlus className="h-3.5 w-3.5" />
-                        )}
-                        <span>
-                          {isSaved
-                            ? isBn
-                              ? 'সংরক্ষিত'
-                              : 'Saved'
-                            : isBn
-                              ? 'ট্র্যাকারে রাখুন'
-                              : 'Save'}
-                        </span>
-                      </Button>
                     </div>
-                  </Card>
+                  </article>
                 );
               })}
             </div>
@@ -1472,15 +1649,19 @@ export function JobCenterModule() {
         />
       )}
 
-      {/* Circular Detail Modal */}
+      {/* Circular Detail Page View */}
       <JobCircularDetailModal
         circular={selectedCircular}
         open={Boolean(selectedCircular)}
-        onClose={() => setSelectedCircular(null)}
+        onClose={() => {
+          setSelectedCircular(null);
+          setDetailFocusRules(false);
+        }}
         language={language}
         onSaveToTracker={(c) => void handleSaveCircularToTracker(c)}
         savingToTracker={savingToTrackerId === selectedCircular?.id}
         savedCircularIds={savedCircularIds}
+        focusRulesOnOpen={detailFocusRules}
       />
 
       {/* Job Notifications Modal */}

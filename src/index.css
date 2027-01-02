@@ -97,6 +97,10 @@
   box-shadow: var(--shadow-card-hover);
 }
 
+.font-hind {
+  font-family: "Hind Siliguri", "Noto Serif Bengali", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
 /* Smooth crisp scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

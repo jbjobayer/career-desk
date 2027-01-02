@@ -120,29 +120,50 @@ export function formatTimeBD(time24: string | undefined, language: Language): st
   return `${hour12}:${minute} ${suffix}`;
 }
 
-/** Returns the user's current local calendar date formatted as YYYY-MM-DD. */
+/** Returns the current calendar date in Asia/Dhaka (UTC+6) formatted as YYYY-MM-DD. */
 export function getTodayIsoDate(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Dhaka',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    const year = parts.find((p) => p.type === 'year')?.value;
+    const month = parts.find((p) => p.type === 'month')?.value;
+    const day = parts.find((p) => p.type === 'day')?.value;
+    if (year && month && day) {
+      return `${year}-${month}-${day}`;
+    }
+  } catch {
+    // Fallback to fixed Bangladesh Standard Time (UTC+6, no DST)
+  }
+  const dhakaNow = new Date(Date.now() + 6 * 60 * 60 * 1000);
+  const year = dhakaNow.getUTCFullYear();
+  const month = String(dhakaNow.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(dhakaNow.getUTCDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
 
-/** Returns remaining days from a reference date (or today) for deadline urgency labeling. */
+/** Returns remaining calendar days from Asia/Dhaka today (or referenceIsoDate) using UTC date math. */
 export function getDaysRemaining(targetIsoDate: string | undefined, referenceIsoDate?: string): number | null {
   if (!targetIsoDate) return null;
-  const targetMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(targetIsoDate);
+  const targetMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(targetIsoDate.trim());
   if (!targetMatch) return null;
-  const refDate = referenceIsoDate ? new Date(`${referenceIsoDate}T00:00:00`) : new Date();
-  refDate.setHours(0, 0, 0, 0);
-  const targetDate = new Date(
+
+  const refIso = referenceIsoDate && /^\d{4}-\d{2}-\d{2}/.test(referenceIsoDate.trim())
+    ? referenceIsoDate.trim()
+    : getTodayIsoDate();
+  const refMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(refIso);
+  if (!refMatch) return null;
+
+  const refUtc = Date.UTC(Number(refMatch[1]), Number(refMatch[2]) - 1, Number(refMatch[3]));
+  const targetUtc = Date.UTC(
     Number(targetMatch[1]),
     Number(targetMatch[2]) - 1,
     Number(targetMatch[3]),
   );
-  const diffMs = targetDate.getTime() - refDate.getTime();
-  return Math.round(diffMs / (1000 * 60 * 60 * 24));
+  return Math.round((targetUtc - refUtc) / 86_400_000);
 }
 
 export function formatDeadlineCountdown(
@@ -162,6 +183,103 @@ export function formatDeadlineCountdown(
   if (days === 0) return 'Due today';
   if (days === 1) return '1 day left';
   return `${days} days left`;
+}
+
+export function formatCircularCountdown(
+  targetIsoDate: string | null | undefined,
+  language: Language,
+  referenceIsoDate?: string,
+): string {
+  const days = getDaysRemaining(targetIsoDate ?? undefined, referenceIsoDate);
+  if (days === null) {
+    return language === 'bn' ? 'মূল বিজ্ঞপ্তিতে দেখুন' : 'See notice';
+  }
+  if (language === 'bn') {
+    if (days < 0) return 'মেয়াদোত্তীর্ণ';
+    if (days === 0) return 'আজ শেষ';
+    if (days === 1) return 'কাল শেষ';
+    return `${localizeDigits(days, 'bn')} দিন বাকি`;
+  }
+  if (days < 0) return 'Expired';
+  if (days === 0) return 'Ends today';
+  if (days === 1) return 'Ends tomorrow';
+  return `${days} days left`;
+}
+
+const BN_CALENDAR_BLOCK_MONTHS = [
+  'জানু',
+  'ফেব',
+  'মার্চ',
+  'এপ্রিল',
+  'মে',
+  'জুন',
+  'জুলাই',
+  'আগস্ট',
+  'সেপ্ট',
+  'অক্টো',
+  'নভে',
+  'ডিসে',
+];
+
+export function getDeadlineBlockParts(
+  isoDate: string | null | undefined,
+  language: Language,
+): { day: string; month: string } | null {
+  if (!isoDate) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
+  if (!match) return null;
+  const monthIdx = Number(match[2]) - 1;
+  const dayNum = Number(match[3]);
+  if (monthIdx < 0 || monthIdx > 11 || !Number.isFinite(dayNum)) return null;
+
+  return {
+    day: localizeDigits(dayNum, language),
+    month: language === 'bn' ? BN_CALENDAR_BLOCK_MONTHS[monthIdx] : EN_MONTHS_SHORT[monthIdx],
+  };
+}
+
+/** Converts Bengali numerals (০-৯) to ASCII digits (0-9). */
+export function normalizeDigitsToAscii(value: string): string {
+  return value.replace(/[০-৯]/g, (ch) => {
+    const idx = BENGALI_DIGITS.indexOf(ch);
+    return idx >= 0 ? String(idx) : ch;
+  });
+}
+
+/** Parses numeric vacancy count from a circular vacancy string (supports Bengali & ASCII numerals). */
+export function extractVacancyNumber(vacancyText: string | null | undefined): number {
+  if (!vacancyText) return 0;
+  const trimmed = vacancyText.trim();
+  if (!trimmed || trimmed === 'উল্লেখ নেই' || trimmed === '—') return 0;
+
+  const ascii = normalizeDigitsToAscii(trimmed).replace(/(\d),(?=\d{3})/g, '$1');
+  const tagged = /(\d+)\s*(?:জন|টি|পদে|পদ|posts?|vacanc)/i.exec(ascii);
+  const match = tagged ?? /(\d+)/.exec(ascii);
+  if (!match) return 0;
+
+  const count = Number.parseInt(match[1], 10);
+  if (!Number.isFinite(count) || count <= 0 || count > 500_000) return 0;
+  return count;
+}
+
+/** Returns original field value if meaningful, otherwise the required fallback notice string. */
+export function formatNoticeValue(
+  value: string | null | undefined,
+  language: Language = 'bn',
+): string {
+  const trimmed = (value ?? '').trim();
+  if (
+    !trimmed ||
+    trimmed === 'উল্লেখ নেই' ||
+    trimmed === '—' ||
+    trimmed === '-' ||
+    trimmed.toLowerCase() === 'n/a' ||
+    trimmed.toLowerCase() === 'not mentioned' ||
+    trimmed.toLowerCase() === 'null'
+  ) {
+    return language === 'bn' ? 'মূল বিজ্ঞপ্তিতে দেখুন' : 'See official notice';
+  }
+  return trimmed;
 }
 
 const BN_WEEKDAYS = [

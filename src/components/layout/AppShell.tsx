@@ -21,8 +21,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener('keydown', onKey);
   }, [mobileMenuOpen, setMobileMenuOpen]);
 
+  const isJobsCanvas = activeModule === 'jobs';
+
   return (
-    <div className="min-h-[100dvh] flex w-full max-w-full overflow-x-clip bg-[#F6F8FC] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC]">
+    <div
+      className={`min-h-[100dvh] flex w-full max-w-full overflow-x-clip transition-colors ${
+        isJobsCanvas
+          ? 'bg-[#F1EEFA] dark:bg-[#0F0C1D] text-[#1D1733] dark:text-[#F4F1FF]'
+          : 'bg-[#F6F8FC] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC]'
+      }`}
+    >
       {/* Desktop persistent collapsible sidebar */}
       <div className="hidden lg:block sticky top-0 h-[100dvh] shrink-0 z-20">
         <Sidebar />
