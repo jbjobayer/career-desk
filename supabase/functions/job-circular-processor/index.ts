@@ -886,18 +886,34 @@ Deno.serve(async (req: Request) => {
         );
       }
 
+      // Prefer the article/main content over navigation, sidebars and footer text.
+      const mainMatch =
+        html.match(/<(main|article)\b[\s\S]*?<\/\1>/i) ??
+        html.match(/<div[^>]+class=["'][^"']*(?:entry-content|post-content|job-content|notice-content)[^"']*["'][^>]*>[\s\S]*?<\/div>/i);
+      const contentHtml = mainMatch?.[0] ?? html;
       const plainText = sanitizeUntrustedPromptText(
-        html
+        contentHtml
           .replace(/<script[\s\S]*?<\/script>/gi, ' ')
           .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+          .replace(/<(header|nav|footer|aside)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
           .replace(/<[^>]+>/g, ' ')
+          .replace(/&nbsp;|&#160;/gi, ' ')
+          .replace(/&amp;/gi, '&')
           .replace(/\s+/g, ' '),
       ).slice(0, 28000);
 
       rawExcerpt = plainText.slice(0, 1200);
-      pageHasRecruitmentEvidence =
-        /(নিয়োগ|নিয়োগ|job\\s*circular|recruitment)/i.test(plainText.slice(0, 6000)) &&
-        /(পদের সংখ্যা|পদসংখ্যা|শূন্যপদ|আবেদনের শেষ তারিখ|শিক্ষাগত যোগ্যতা|আবেদন শুরুর তারিখ)/i.test(plainText);
+      const titleHintForEvidence = typeof body.titleHint === 'string'
+        ? sanitizeUntrustedPromptText(body.titleHint)
+        : '';
+      const recruitmentSignal =
+        /(নিয়োগ|নিয়োগ|job\s*circular|recruitment|vacancy|vacancies)/i.test(
+          titleHintForEvidence + ' ' + plainText.slice(0, 12000),
+        );
+      const detailSignal =
+        /(পদ|পদের|শূন্যপদ|vacanc|আবেদন|যোগ্যতা|deadline|last date|\.pdf)/i.test(plainText) &&
+        /(\d{1,4}\s*(?:টি|জন|পদ|posts|vacancies)|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|20\d{2}|২০২\d|\.pdf)/i.test(plainText);
+      pageHasRecruitmentEvidence = recruitmentSignal && detailSignal;
       contentHash = await sha256Hex(plainText);
 
       inputBlocks.push({
