@@ -417,7 +417,15 @@ function extractCandidateLinks(
   const anchorRegex = /<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
   for (const m of bodyText.matchAll(anchorRegex)) {
     const href = (m[1] ?? '').trim();
-    const text = (m[2] ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const anchorHtml = m[0] ?? '';
+    const anchorInner = m[2] ?? '';
+    const imgAlt = [...anchorInner.matchAll(/<img\\b[^>]*\\balt=["']([^"']+)["'][^>]*>/gi)]
+      .map((x) => x[1] ?? '').join(' ');
+    const titleAttr = anchorHtml.match(/\\btitle=["']([^"']+)["']/i)?.[1] ?? '';
+    const ariaLabel = anchorHtml.match(/\\baria-label=["']([^"']+)["']/i)?.[1] ?? '';
+    const text = [anchorInner.replace(/<[^>]+>/g, ' '), imgAlt, titleAttr, ariaLabel]
+      .join(' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&')
+      .replace(/\\s+/g, ' ').trim();
     if (!href || href.startsWith('#') || href.startsWith('javascript:') || href.startsWith('mailto:')) {
       continue;
     }
