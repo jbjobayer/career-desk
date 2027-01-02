@@ -30,7 +30,6 @@ import {
 import {
   getCircularCategoryLabel,
   getCircularUrgencyAccent,
-  getSafeDomainHost,
   getShortApplicationMode,
   isOnlineApplicationCircular,
   isSafeHttpUrl,
@@ -206,9 +205,6 @@ export function JobCircularDetailModal({
         ]
       : []),
   ];
-
-  const primaryDomainHost = getSafeDomainHost(safeApplyUrl || safeCircularUrl, language);
-  const primaryDomainHref = safeApplyUrl || safeCircularUrl;
 
   const atAGlanceRows = [
     {
