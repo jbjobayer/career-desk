@@ -331,6 +331,30 @@ function extractCandidateLinks(
   const results: Array<{ url: string; title: string }> = [];
   const seen = new Set<string>();
 
+  // Biddabari has a Laravel detail route; ignore category and popular/sidebar links.
+  // Its listing cards may use linked images, so include image alt/title metadata.
+  if (baseUrl.includes('biddabari.com')) {
+    const detailAnchor = /<a\b[^>]*href=["']([^"']*\/job-circular-details\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+    for (const match of bodyText.matchAll(detailAnchor)) {
+      const rawHref = (match[1] ?? '').replace(/&amp;/gi, '&').trim();
+      const inner = match[2] ?? '';
+      const title = [
+        inner.replace(/<[^>]+>/g, ' '),
+        ...[...inner.matchAll(/<img\b[^>]*\balt=["']([^"']+)["'][^>]*>/gi)].map((m) => m[1] ?? ''),
+      ].join(' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim();
+      try {
+        const absolute = new URL(rawHref, baseUrl).toString();
+        if (isUrlAllowedForSource(absolute, allowedDomains) && !seen.has(absolute)) {
+          seen.add(absolute);
+          results.push({ url: absolute, title: title.slice(0, 300) });
+        }
+      } catch {
+        // Ignore malformed detail links.
+      }
+    }
+    return results.slice(0, 10);
+  }
+
   // Bangladesh National Portal's official mixed listing exposes recruitment rows
   // with a generic "View" link rather than a recruitment-specific anchor label.
   if (baseUrl.includes('bangladesh.gov.bd/views/mixed')) {
