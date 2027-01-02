@@ -878,9 +878,8 @@ Deno.serve(async (req: Request) => {
       ).slice(0, 28000);
 
       rawExcerpt = plainText.slice(0, 1200);
-      const titleForEvidence = typeof body.titleHint === 'string' ? body.titleHint : '';
       pageHasRecruitmentEvidence =
-        /(নিয়োগ|নিয়োগ|job\\s*circular|recruitment)/i.test(titleForEvidence) &&
+        /(নিয়োগ|নিয়োগ|job\\s*circular|recruitment)/i.test(plainText.slice(0, 6000)) &&
         /(পদের সংখ্যা|পদসংখ্যা|শূন্যপদ|আবেদনের শেষ তারিখ|শিক্ষাগত যোগ্যতা|আবেদন শুরুর তারিখ)/i.test(plainText);
       contentHash = await sha256Hex(plainText);
 
@@ -1052,7 +1051,7 @@ Deno.serve(async (req: Request) => {
       // the source link itself is circular-specific and the fetched page contains
       // concrete recruitment fields. Publication still requires all normal
       // extraction, confidence, and independently verified official-source gates.
-      if (hasRecruitmentTitle && pageHasRecruitmentEvidence) {
+      if (pageHasRecruitmentEvidence) {
         extracted.is_valid_job_circular = true;
       }
     }
