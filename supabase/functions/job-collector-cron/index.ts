@@ -587,11 +587,15 @@ Deno.serve(async (req: Request) => {
                     else if (procJson.duplicate) dupCount += 1;
                     else if (procJson.circularId) newCount += 1;
                   } else {
-                    await procRes.body?.cancel().catch(() => {});
+                    const responseText = (await procRes.text().catch(() => '')).slice(0, 500);
                     candidateErrors += 1;
+                    const diagnostic = `Processor HTTP ${procRes.status}${responseText ? `: ${responseText.replace(/[\\r\\n]+/g, ' ').slice(0, 350)}` : ''}`;
+                    errorMessage = errorMessage ? `${errorMessage}; ${diagnostic}` : diagnostic;
                   }
-                } catch {
+                } catch (candidateErr) {
                   candidateErrors += 1;
+                  const diagnostic = candidateErr instanceof Error ? candidateErr.message.slice(0, 350) : 'Unknown processor request error';
+                  errorMessage = errorMessage ? `${errorMessage}; ${diagnostic}` : diagnostic;
                 }
               }
 
