@@ -398,6 +398,23 @@ function extractCandidateLinks(
     }
     if (!isUrlAllowedForSource(abs, allowedDomains)) continue;
 
+    // Ignore navigation, taxonomy, search, and pagination URLs; only send
+    // individual detail-page links to the AI extraction function.
+    let candidatePath = '';
+    try {
+      const candidateUrl = new URL(abs);
+      candidatePath = candidateUrl.pathname.toLowerCase();
+      if (
+        candidatePath === '/' ||
+        /^\/(category|tag|author|page|search|wp-content|wp-admin|feed)(\/|$)/i.test(candidatePath) ||
+        candidateUrl.searchParams.has('job_category') ||
+        candidateUrl.searchParams.has('paged') ||
+        candidateUrl.searchParams.has('page')
+      ) continue;
+    } catch {
+      continue;
+    }
+
     const combined = `${abs} ${text}`.toLowerCase();
     const looksLikeCircular =
       /\.pdf(\?|$)/i.test(abs) ||
