@@ -612,6 +612,23 @@ function extractTextFromInteractionResponse(aiJson: Record<string, unknown>): st
   if (typeof aiJson.output_text === 'string' && aiJson.output_text.trim()) {
     return aiJson.output_text.trim();
   }
+
+  // REST Interactions API returns model output inside steps[].content[].
+  // Read the final text content block instead of assuming a top-level outputs[].
+  if (Array.isArray(aiJson.steps)) {
+    for (let i = aiJson.steps.length - 1; i >= 0; i -= 1) {
+      const step = aiJson.steps[i] as { type?: string; content?: unknown[] } | undefined;
+      if (!step || (step.type && step.type !== 'model_output') || !Array.isArray(step.content)) continue;
+      for (let j = step.content.length - 1; j >= 0; j -= 1) {
+        const item = step.content[j] as { type?: string; text?: string } | undefined;
+        if (item && item.type === 'text' && typeof item.text === 'string' && item.text.trim()) {
+          return item.text.trim();
+        }
+      }
+    }
+  }
+
+  // Backward compatibility with earlier response wrappers.
   if (Array.isArray(aiJson.outputs)) {
     for (let i = aiJson.outputs.length - 1; i >= 0; i -= 1) {
       const item = aiJson.outputs[i] as { type?: string; text?: string } | undefined;
