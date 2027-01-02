@@ -555,7 +555,18 @@ Deno.serve(async (req: Request) => {
       query = query.lte('next_scan_at', nowIso);
     }
 
-    const { data: sources, error: srcErr } = await query;
+    const { count: pendingQueueCount } = await supabase
+      .from('job_candidate_queue')
+      .select('id', { count: 'exact', head: true })
+      .in('status', ['queued', 'processing']);
+
+    let sources: typeof query extends never ? never : any[] | null = [];
+    let srcErr: { message: string } | null = null;
+    if ((pendingQueueCount ?? 0) === 0) {
+      const sourceResult = await query;
+      sources = sourceResult.data;
+      srcErr = sourceResult.error;
+    }
     if (srcErr) {
       console.error('[job-collector-cron] source query error:', srcErr.message);
       return jsonResponse({ error: 'Failed to load scheduled job sources' }, 500);
@@ -717,8 +728,8 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Recover work interrupted by a worker restart, then process one candidate
-    // per cron invocation. This keeps each Edge Function request within its runtime budget.
+    // Recover work interrupted by a worker restart, then claim up to two candidates.
+    // Two parallel processor calls fit the 60-second cron request budget while increasing throughput.
     const staleBefore = new Date(Date.now() - 10 * 60_000).toISOString();
     await supabase
       .from('job_candidate_queue')
@@ -726,105 +737,111 @@ Deno.serve(async (req: Request) => {
       .eq('status', 'processing')
       .lt('updated_at', staleBefore);
 
-    const { data: pendingCandidate } = await supabase
+    const { data: pendingCandidates } = await supabase
       .from('job_candidate_queue')
       .select('id,source_id,candidate_url,title_hint,attempts')
       .eq('status', 'queued')
       .lte('next_attempt_at', new Date().toISOString())
       .order('created_at', { ascending: true })
-      .limit(1)
-      .maybeSingle();
+      .limit(2);
 
-    let queueResult: Record<string, unknown> | null = null;
-    if (pendingCandidate) {
-      const { data: claimedCandidate } = await supabase
+    const claimedCandidates: Array<Record<string, any>> = [];
+    for (const candidate of pendingCandidates ?? []) {
+      const { data: claimed } = await supabase
         .from('job_candidate_queue')
         .update({ status: 'processing', updated_at: new Date().toISOString() })
-        .eq('id', pendingCandidate.id)
+        .eq('id', candidate.id)
         .eq('status', 'queued')
         .select('id')
         .maybeSingle();
+      if (claimed) claimedCandidates.push(candidate);
+    }
 
-      if (claimedCandidate) {
-        const { data: sourceMeta } = await supabase
-          .from('job_sources')
-          .select('name,name_bn,is_official_source,category_hint,sector')
-          .eq('id', pendingCandidate.source_id)
-          .maybeSingle();
+    const queueResults = await Promise.all(claimedCandidates.map(async (candidate) => {
+      const { data: sourceMeta } = await supabase
+        .from('job_sources')
+        .select('name,name_bn,is_official_source,category_hint,sector')
+        .eq('id', candidate.source_id)
+        .maybeSingle();
 
-        try {
-          const procRes = await fetch(
-            `${supabaseUrl}/functions/v1/job-circular-processor`,
-            {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'x-cron-secret': cronSecret,
-              },
-              signal: AbortSignal.timeout(56_000),
-              body: JSON.stringify({
-                circularUrl: pendingCandidate.candidate_url,
-                sourceId: pendingCandidate.source_id,
-                sourceName: sourceMeta?.name_bn || sourceMeta?.name || 'Job portal',
-                isOfficialSource: sourceMeta?.is_official_source ?? false,
-                categoryHint: sourceMeta?.category_hint ?? 'government',
-                sectorHint: sourceMeta?.sector ?? 'government',
-                titleHint: pendingCandidate.title_hint,
-              }),
+      try {
+        const procRes = await fetch(
+          `${supabaseUrl}/functions/v1/job-circular-processor`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-cron-secret': cronSecret,
             },
-          );
+            signal: AbortSignal.timeout(56_000),
+            body: JSON.stringify({
+              circularUrl: candidate.candidate_url,
+              sourceId: candidate.source_id,
+              sourceName: sourceMeta?.name_bn || sourceMeta?.name || 'Job portal',
+              isOfficialSource: sourceMeta?.is_official_source ?? false,
+              categoryHint: sourceMeta?.category_hint ?? 'government',
+              sectorHint: sourceMeta?.sector ?? 'government',
+              titleHint: candidate.title_hint,
+            }),
+          },
+        );
 
-          if (procRes.ok) {
-            const procJson = (await procRes.json()) as {
-              circularId?: string;
-              duplicate?: boolean;
-              revised?: boolean;
-              skipped?: boolean;
-            };
-            const resultState = procJson.revised
-              ? 'revised'
-              : procJson.duplicate
-                ? 'duplicate'
-                : procJson.skipped
-                  ? 'skipped'
-                  : procJson.circularId
-                    ? 'processed'
-                    : 'processed_without_new_record';
-            await supabase
-              .from('job_candidate_queue')
-              .update({
-                status: 'completed',
-                result_circular_id: procJson.circularId ?? null,
-                result_state: resultState,
-                last_error: '',
-                updated_at: new Date().toISOString(),
-              })
-              .eq('id', pendingCandidate.id);
-            queueResult = { id: pendingCandidate.id, state: resultState };
-          } else {
-            const responseText = (await procRes.text().catch(() => '')).slice(0, 500);
-            throw new Error(`Processor HTTP ${procRes.status}: ${responseText}`);
-          }
-        } catch (queueErr) {
-          const attempts = Number(pendingCandidate.attempts || 0) + 1;
-          const terminal = attempts >= 3;
-          const message = queueErr instanceof Error ? queueErr.message.slice(0, 500) : 'Unknown processor error';
+        if (procRes.ok) {
+          const procJson = (await procRes.json()) as {
+            circularId?: string;
+            duplicate?: boolean;
+            revised?: boolean;
+            skipped?: boolean;
+          };
+          const resultState = procJson.revised
+            ? 'revised'
+            : procJson.duplicate
+              ? 'duplicate'
+              : procJson.skipped
+                ? 'skipped'
+                : procJson.circularId
+                  ? 'processed'
+                  : 'processed_without_new_record';
           await supabase
             .from('job_candidate_queue')
             .update({
-              status: terminal ? 'failed' : 'queued',
-              attempts,
-              next_attempt_at: new Date(Date.now() + (terminal ? 0 : 5 * 60_000)).toISOString(),
-              last_error: message,
+              status: 'completed',
+              result_circular_id: procJson.circularId ?? null,
+              result_state: resultState,
+              last_error: '',
               updated_at: new Date().toISOString(),
             })
-            .eq('id', pendingCandidate.id);
-          queueResult = { id: pendingCandidate.id, state: terminal ? 'failed' : 'retry_scheduled', attempts, error: message };
+            .eq('id', candidate.id);
+          return { id: candidate.id, state: resultState };
         }
-      }
-    }
 
-    return jsonResponse({ expiredCount, processed: summary.length, results: summary, queueResult });
+        const responseText = (await procRes.text().catch(() => '')).slice(0, 500);
+        throw new Error(`Processor HTTP ${procRes.status}: ${responseText}`);
+      } catch (queueErr) {
+        const attempts = Number(candidate.attempts || 0) + 1;
+        const terminal = attempts >= 3;
+        const message = queueErr instanceof Error ? queueErr.message.slice(0, 500) : 'Unknown processor error';
+        await supabase
+          .from('job_candidate_queue')
+          .update({
+            status: terminal ? 'failed' : 'queued',
+            attempts,
+            next_attempt_at: new Date(Date.now() + (terminal ? 0 : 5 * 60_000)).toISOString(),
+            last_error: message,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', candidate.id);
+        return { id: candidate.id, state: terminal ? 'failed' : 'retry_scheduled', attempts, error: message };
+      }
+    }));
+
+    return jsonResponse({
+      expiredCount,
+      processed: summary.length,
+      results: summary,
+      queueProcessed: queueResults.length,
+      queueResults,
+    });
   } catch (err) {
     console.error('[job-collector-cron] unhandled error:', err instanceof Error ? err.message : String(err));
     return jsonResponse({ error: 'Cron execution failed' }, 500);
