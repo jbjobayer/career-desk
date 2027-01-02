@@ -1161,23 +1161,23 @@ Deno.serve(async (req: Request) => {
       : '';
     const verifiedPrimarySource = fetchedPrimarySources.find((item) => item.url === rawPrimarySourceUrl);
     const primarySourceVerified = Boolean(notesRaw.primary_source_verified) && Boolean(verifiedPrimarySource);
-    const isOfficial = isOfficialBdDomain(finalUrl) || primarySourceVerified;
-    if (!isOfficial && body.isOfficialSource) {
-      issues.push('উৎসের ডোমেইন সরকারি উৎস হিসেবে অনুমোদিত তালিকায় নেই।');
-    }
-    if (!isOfficialBdDomain(finalUrl) && !primarySourceVerified) {
+    // Third-party portals are discovery sources, never proof of official publication.
+    // A direct official source is trusted only when the collector explicitly marks it official.
+    const directOfficialSourceVerified = Boolean(body.isOfficialSource) && isOfficialBdDomain(finalUrl);
+    const autoPublishVerified = primarySourceVerified || directOfficialSourceVerified;
+    if (!autoPublishVerified) {
       issues.push('মূল সরকারি উৎসের স্বাধীন প্রমাণ পাওয়া যায়নি।');
     }
     const verificationNotes = {
       organization_verified: Boolean(notesRaw.organization_verified) && org !== 'উল্লেখ নেই',
       post_vacancy_consistent: Boolean(notesRaw.post_vacancy_consistent) && post !== 'উল্লেখ নেই',
-      deadline_valid: Boolean(notesRaw.deadline_valid) && !deadlineChronologyInvalid,
+      deadline_valid: Boolean(notesRaw.deadline_valid) && Boolean(deadlineIso) && !deadlineChronologyInvalid,
       pdf_webpage_mismatch: Boolean(notesRaw.pdf_webpage_mismatch),
       is_already_expired: isExpired,
       duplicate_risk: false,
-      official_domain_verified: isOfficial,
+      official_domain_verified: autoPublishVerified,
       primary_source_verified: primarySourceVerified,
-      primary_source_url: verifiedPrimarySource?.url ?? '',
+      primary_source_url: verifiedPrimarySource?.url ?? (directOfficialSourceVerified ? finalUrl : ''),
       issues,
       checked_at: new Date().toISOString(),
     };
@@ -1186,10 +1186,11 @@ Deno.serve(async (req: Request) => {
     if (isExpired) {
       resolvedStatus = 'expired';
     } else if (
-      isOfficial &&
+      autoPublishVerified &&
       conf >= 85 &&
       org !== 'উল্লেখ নেই' &&
       post !== 'উল্লেখ নেই' &&
+      Boolean(deadlineIso) &&
       verificationNotes.organization_verified &&
       verificationNotes.post_vacancy_consistent &&
       verificationNotes.deadline_valid &&
@@ -1198,7 +1199,7 @@ Deno.serve(async (req: Request) => {
       resolvedStatus = 'published';
     }
 
-    const officialCircularUrl = verifiedPrimarySource?.url ?? finalUrl;
+    const officialCircularUrl = verifiedPrimarySource?.url ?? (directOfficialSourceVerified ? finalUrl : '');
     const canonicalHash = await sha256Hex(finalUrl);
     const fingerprint = await sha256Hex(
       `${normalizeFingerPart(org)}|${normalizeFingerPart(post)}|${normalizeFingerPart(circularNumber)}|${deadlineIso ?? ''}`,
