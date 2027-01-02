@@ -57,7 +57,7 @@ jobs:
           PY
 
       - name: Deploy processor
-        run: supabase functions deploy job-circular-processor --project-ref "$SUPABASE_PROJECT_ID"--yes
+        run: supabase functions deploy job-circular-processor --project-ref "$SUPABASE_PROJECT_ID" --yes
 
       - name: Deploy collector
-        run: supabase functions deploy job-collector-cron --project-ref "$SUPABASE_PROJECT_ID"--yes
+        run: supabase functions deploy job-collector-cron --project-ref "$SUPABASE_PROJECT_ID" --yes
