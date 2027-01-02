@@ -353,7 +353,7 @@ function extractCandidateLinks(
           const abs = new URL(href, baseUrl).toString();
           if (isUrlAllowedForSource(abs, allowedDomains) && !seen.has(abs)) {
             seen.add(abs);
-            results.push({ url: abs, title: title || rowText });
+            results.push({ url: abs, title: rowText.slice(0, 300) || title });
           }
         } catch {
           // Ignore malformed row links.
